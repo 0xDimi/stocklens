@@ -110,7 +110,16 @@ export async function screenerView(
   }));
   const hasMore = !ids && (result?.data.length || 0) === 250 && page < 10;
   return {
-    rows,
+    rows:
+      params.get("view") === "prices"
+        ? rows
+            .filter((r) => r.market)
+            .map(({ id, rwaId, market }) => ({
+              id,
+              rwaId,
+              market: { ...market, sparkline: undefined },
+            }))
+        : rows,
     retrievedAt: result?.retrievedAt || null,
     catalogAt: catalog.fetchedAt,
     warnings,

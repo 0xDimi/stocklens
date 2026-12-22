@@ -64,3 +64,32 @@ export async function readMarketDetails(
     reader.releaseLock();
   }
 }
+
+// A comparison is authoritative only after its terminal event.
+export async function readQuoteStream(response, onQuote) {
+  if (
+    !response.ok ||
+    !response.headers.get("content-type")?.includes("application/x-ndjson")
+  )
+    return response.json();
+  let buffer = "";
+  for await (const chunk of response.body.pipeThrough(
+    new TextDecoderStream(),
+  )) {
+    buffer += chunk;
+    let end;
+    while ((end = buffer.indexOf("\n")) >= 0) {
+      const event = JSON.parse(buffer.slice(0, end));
+      buffer = buffer.slice(end + 1);
+      if (event.type === "done" && Array.isArray(event.data?.rows))
+        return event.data;
+      if (event.type === "error") throw new Error(event.error);
+      if (event.type !== "quote" || event.row?.status !== "quoted")
+        throw new Error("Invalid quote update.");
+      if (event.row.expiresAt > Date.now()) onQuote(event.row);
+    }
+    if (buffer.length > 4000000)
+      throw new Error("Comparison response too large.");
+  }
+  throw new Error("Comparison interrupted. Refresh to retry.");
+}

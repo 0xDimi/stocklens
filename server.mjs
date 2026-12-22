@@ -245,7 +245,7 @@ export function createApp({
           Buffer.byteLength(body) >= 65536 &&
           /^(application\/json|text\/)/.test(type)
         ) {
-          gzip(body, (error, compressed) =>
+          gzip(body, { level: 3 }, (error, compressed) =>
             finish(error ? body : compressed, !error),
           );
         } else finish(body);
@@ -328,7 +328,55 @@ export function createApp({
             if (url.pathname === "/api/catalog") {
               const catalog = await deadline(getCatalog, 35000);
               observedCatalog = new Set(catalog.stocks.map((s) => s.id));
-              send(200, catalog);
+              if (url.searchParams.get("view") === "index") {
+                const { pendingProducts, ...index } = catalog;
+                index.stocks = catalog.stocks.map(
+                  ({
+                    id,
+                    rwaId,
+                    ticker,
+                    name,
+                    category,
+                    sourceAt,
+                    products,
+                  }) => ({
+                    id,
+                    rwaId,
+                    ticker,
+                    name,
+                    category,
+                    sourceAt,
+                    products: products.map(
+                      ({
+                        issuer,
+                        issuerName,
+                        symbol,
+                        wrapped,
+                        coinId,
+                        deployments,
+                      }) => ({
+                        issuer,
+                        issuerName,
+                        symbol,
+                        wrapped,
+                        coinId,
+                        deployments: deployments.map(({ chain }) => ({
+                          chain,
+                        })),
+                      }),
+                    ),
+                  }),
+                );
+                send(200, index);
+              } else if (url.searchParams.get("view") === "pending")
+                send(200, { pendingProducts: catalog.pendingProducts || [] });
+              else if (url.searchParams.get("view") === "asset") {
+                const stock = catalog.stocks.find(
+                  (s) => s.id === url.searchParams.get("id"),
+                );
+                if (stock) send(200, { stock });
+                else send(404, { error: "Asset unavailable." });
+              } else send(200, catalog);
               return;
             }
             if (url.pathname === "/api/market-stream") {
@@ -452,7 +500,41 @@ export function createApp({
                 send(400, { error: error.message });
                 return;
               }
-              send(200, await deadline(() => compare(query), 35000));
+              if (
+                request.headers.accept !== "application/x-ndjson" ||
+                request.method !== "GET"
+              ) {
+                send(200, await deadline(() => compare(query), 35000));
+                return;
+              }
+              response.writeHead(200, {
+                ...securityHeaders,
+                "Content-Type": "application/x-ndjson; charset=utf-8",
+                "Cache-Control": "no-store, no-transform",
+                "X-Accel-Buffering": "no",
+              });
+              response.flushHeaders();
+              const write = (event) => {
+                if (!response.destroyed && !response.writableEnded)
+                  response.write(JSON.stringify(event) + "\n");
+              };
+              try {
+                const data = await deadline(
+                  () =>
+                    compare(query, (row) => {
+                      if (row.status === "quoted" && row.expiresAt > Date.now())
+                        write({
+                          type: "quote",
+                          row: { ...row, rankable: false },
+                        });
+                    }),
+                  35000,
+                );
+                write({ type: "done", data });
+              } catch (error) {
+                write({ type: "error", error: error.message });
+              }
+              response.end();
               return;
             }
             send(404, { error: "API endpoint not found." });

@@ -63,20 +63,35 @@ function eligibleStocks(stocks, now) {
   });
 }
 function eligibleCatalog(catalog, now) {
+  // Most identities share a handful of source times. Avoid cloning the
+  // whole catalog on every view, while checking each deployment at read time.
+  const times = new Map();
+  function valid(time) {
+    if (!times.has(time)) times.set(time, eligibleSourceTime(time, now));
+    return times.get(time);
+  }
+  if (
+    catalog.stocks.length &&
+    catalog.stocks.every((s) =>
+      s.products.length
+        ? s.products.every(
+            (p) =>
+              valid(p.sourceAt) &&
+              (!p.coinId || valid(p.coinIdSourceAt || p.sourceAt)) &&
+              p.deployments.length &&
+              p.deployments.every((d) => valid(d.sourceAt || p.sourceAt)),
+          )
+        : valid(s.sourceAt),
+    )
+  )
+    return catalog;
   const stocks = eligibleStocks(catalog.stocks, now);
   if (!stocks.length) return null;
-  const changed =
-    stocks.length !== catalog.stocks.length ||
-    stocks.some(
-      (stock, i) => stock.products.length !== catalog.stocks[i].products.length,
-    );
-  return changed
-    ? {
-        ...catalog,
-        stocks,
-        coverage: { ...catalog.coverage, ...coverageSummary(stocks) },
-      }
-    : catalog;
+  return {
+    ...catalog,
+    stocks,
+    coverage: { ...catalog.coverage, ...coverageSummary(stocks) },
+  };
 }
 
 export function parseCsv(input) {
@@ -241,6 +256,25 @@ export function buildCatalog(xstocks, ondo, fetchedAt, conflicts = []) {
   });
 }
 
+// Retry only a transient transport failure, inside the original request budget.
+async function issuerRequest(url, options = {}) {
+  const timeout = options.timeout ?? 12000;
+  const end = Date.now() + timeout;
+  try {
+    return await request(url, {
+      ...options,
+      timeout: Math.ceil(timeout * 0.7),
+    });
+  } catch (error) {
+    const remaining = end - Date.now();
+    if (
+      remaining < 1000 ||
+      !(error.name === "TimeoutError" || error.message === "fetch failed")
+    )
+      throw error;
+    return request(url, { ...options, timeout: remaining });
+  }
+}
 export async function xStocksCatalog({
   base = XSTOCKS_API,
   deadlineMs = 25_000,
@@ -260,9 +294,12 @@ export async function xStocksCatalog({
         const remaining = deadline - Date.now();
         if (remaining <= 0)
           throw new Error("xStocks identity catalog timed out.");
-        const data = await request(`${base}/assets?pageSize=100&page=${page}`, {
-          timeout: Math.min(12_000, remaining),
-        });
+        const data = await issuerRequest(
+          `${base}/assets?pageSize=100&page=${page}`,
+          {
+            timeout: Math.min(12_000, remaining),
+          },
+        );
         if (
           !Array.isArray(data.nodes) ||
           !data.page ||
@@ -406,31 +443,37 @@ export function pendingIssuerRecords(rows, conflicts, at) {
     ];
   });
 }
-function sameContract(a, b) {
-  return (
-    a.chain === b.chain &&
-    (a.chain === "Solana"
-      ? a.address === b.address
-      : a.address.toLowerCase() === b.address.toLowerCase())
-  );
+function identityKeys(stock) {
+  const keys = ["id:" + stock.id];
+  if (stock.rwaId) keys.push("rwa:" + stock.rwaId);
+  for (const product of stock.products)
+    for (const { chain, address } of product.deployments)
+      keys.push(
+        JSON.stringify([
+          product.issuer,
+          chain,
+          chain === "Solana" ? address : address.toLowerCase(),
+        ]),
+      );
+  return keys;
 }
 export function retainCatalogIdentities(previous, current, retainMissing) {
   const output = structuredClone(current);
+  // Keep all candidates. A conflicting contract must still block a unique match.
+  const index = new Map();
+  function add(stock) {
+    for (const key of identityKeys(stock)) {
+      if (!index.has(key)) index.set(key, new Set());
+      index.get(key).add(stock);
+    }
+  }
+  output.forEach(add);
   for (const old of previous) {
-    const matches = output.filter(
-      (stock) =>
-        stock.id === old.id ||
-        (stock.rwaId && stock.rwaId === old.rwaId) ||
-        stock.products.some((p) =>
-          old.products.some(
-            (q) =>
-              p.issuer === q.issuer &&
-              p.deployments.some((d) =>
-                q.deployments.some((e) => sameContract(d, e)),
-              ),
-          ),
-        ),
-    );
+    const matches = [
+      ...new Set(
+        identityKeys(old).flatMap((key) => [...(index.get(key) || [])]),
+      ),
+    ];
     if (matches.length === 1) {
       const stock = matches[0];
       if (stock.id !== old.id) {
@@ -439,6 +482,7 @@ export function retainCatalogIdentities(previous, current, retainMissing) {
         if (!old.id.startsWith("cg:") || stock.id.startsWith("cg:")) {
           if (!output.some((other) => other !== stock && other.id === old.id)) {
             stock.aliases = [...new Set([...(stock.aliases || []), stock.id])];
+            index.get("id:" + stock.id).delete(stock);
             stock.id = old.id;
           }
         } else stock.aliases = [...new Set([...(stock.aliases || []), old.id])];
@@ -456,8 +500,12 @@ export function retainCatalogIdentities(previous, current, retainMissing) {
           )
             stock.products.push({ ...structuredClone(p), stale: true });
         }
-    } else if (!matches.length && retainMissing)
-      output.push({ ...structuredClone(old), stale: true });
+      add(stock);
+    } else if (!matches.length && retainMissing) {
+      const retained = { ...structuredClone(old), stale: true };
+      output.push(retained);
+      add(retained);
+    }
   }
   return output;
 }
@@ -484,7 +532,7 @@ export function createCatalogLoader(options = {}) {
       (options.getXstocks ?? xStocksCatalog)(),
       (
         options.getOndo ??
-        (() => request(ONDO_CSV, { json: false }).then(parseCsv))
+        (() => issuerRequest(ONDO_CSV, { json: false }).then(parseCsv))
       )(),
       (options.getDiscovery ?? getDiscovery)(),
       (options.getReality ?? realityCatalog)().then((value) => {

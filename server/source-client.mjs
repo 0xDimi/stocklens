@@ -106,7 +106,7 @@ export function sourceClient(
       queue.push(job);
       pump();
     });
-  return async (path, ttl = 60000, { waitForFresh = false } = {}) => {
+  const read = async (path, ttl = 60000, { waitForFresh = false } = {}) => {
     await loaded;
     const saved = observations.get(path);
     if (
@@ -197,6 +197,12 @@ export function sourceClient(
     }
     return work;
   };
+  // Reuse already validated public observations across differently batched requests.
+  read.observations = async (prefix) => {
+    await loaded;
+    return [...observations].filter(([path]) => path.startsWith(prefix));
+  };
+  return read;
 }
 export function persistentCatalog(name, load, options = {}) {
   if (!/^[a-z0-9_-]{1,80}$/i.test(name))

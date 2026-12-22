@@ -99,8 +99,18 @@ for (const ticker of ["NVDA", "AAPL", "TSLA"]) {
     if (q.providerId === "velora") {
       assert.equal(handoff.hostname, "app.velora.xyz");
       assert.equal(handoff.pathname, `/app/swap/${q.inputAsset}-${q.address}`);
-      assert.equal(handoff.searchParams.get("network"), chain.kyber);
+      assert.equal(
+        handoff.searchParams.get("network"),
+        chain.veloraChain || chain.kyber,
+      );
       assert.equal(handoff.hash, "");
+    } else if (q.providerId === "lifi") {
+      assert.equal(handoff.origin, "https://jumper.exchange");
+      for (const field of ["fromChain", "toChain"])
+        assert.equal(handoff.searchParams.get(field), String(chain.evmId));
+      assert.equal(handoff.searchParams.get("fromToken"), q.inputAsset);
+      assert.equal(handoff.searchParams.get("toToken"), q.address);
+      assert.equal(Number(handoff.searchParams.get("fromAmount")), 1000);
     } else if (q.providerId === "jupiter") {
       assert.equal(handoff.hostname, "jup.ag");
       assert.equal(handoff.pathname, "/swap");

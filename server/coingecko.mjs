@@ -1,7 +1,7 @@
 import { memo, observeWithin } from "./http.mjs";
 import { join } from "node:path";
 import { readRuntime } from "./runtime.mjs";
-import { observationStore } from "./observation-store.mjs";
+
 import {
   discoverProducts,
   isWrappedProduct,
@@ -104,7 +104,8 @@ export function discoveryObservation(r, c) {
   };
 }
 const discoveryEnricher = createRwaDiscovery({ read: cgRequest });
-export const getIssuerObservations = () => discoveryEnricher.issuerObservations();
+export const getIssuerObservations = () =>
+  discoveryEnricher.issuerObservations();
 export async function getDiscovery() {
   const data = await memo("cg-discovery", 3600_000, () =>
     persistentCatalog("coingecko-discovery-v3", async () => {
@@ -175,10 +176,6 @@ export function parseTokenMarkets(data, ids) {
       source: `https://www.coingecko.com/en/coins/${encodeURIComponent(c.id)}`,
     }));
 }
-const marketStore = observationStore(
-  join(readRuntime().cacheDir, "coingecko-observations.json"),
-  new URL("./data/coingecko-observations.json.gz", import.meta.url),
-);
 export function retainedTokenMarkets(ids, observations, now = Date.now()) {
   const rows = new Map();
   for (const [path, value] of observations) {
@@ -208,7 +205,10 @@ export function retainedTokenMarkets(ids, observations, now = Date.now()) {
 export async function getTokenMarkets(ids) {
   if (!ids.length) return { rows: [], retrievedAt: new Date().toISOString() };
   const unique = [...new Set(ids)].sort();
-  const retained = retainedTokenMarkets(unique, await marketStore.load());
+  const retained = retainedTokenMarkets(
+    unique,
+    await cg.observations("/coins/markets?"),
+  );
   const refresh = () =>
     cg(
       "/coins/markets?" +

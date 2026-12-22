@@ -189,7 +189,28 @@ export function createTerminal({
     const warnings = [];
     try {
       for (const page of requested) {
-        const data = await loadMarketPage(page);
+        const data = await loadMarketPage(page, {
+          stocks: getState().stocks,
+          onSnapshot(saved) {
+            if (marketPages.has(page)) return;
+            marketPages.set(
+              page,
+              new Map(
+                saved.rows.filter((r) => r.market).map((r) => [r.id, r.market]),
+              ),
+            );
+            markets = new Map(
+              [...marketPages.values()].flatMap((map) => [...map]),
+            );
+            screenAt = saved.retrievedAt;
+            $("#market-status").textContent =
+              "Saved prices · " + stamp(screenAt) + " · updating";
+            renderMarket();
+            onUniverseUpdate();
+            onMarketsUpdate();
+            renderSources();
+          },
+        });
         const observed = new Map(
           (data.rows || [])
             .filter((r) => r.market)

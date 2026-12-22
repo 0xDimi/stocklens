@@ -59,13 +59,18 @@ export function quoteFeeView(row) {
 export function supportsQuotes(chain) {
   return Boolean(
     chain?.usdc &&
-    (!chain.quoteProviders ||
-      Object.values(chain.quoteProviders).some(Boolean)),
+      (!chain.quoteProviders ||
+        Object.values(chain.quoteProviders).some(Boolean)),
   );
 }
 // Give different issuers a first opportunity before one multi-chain product
 // consumes the comparison deadline. Preserve all deployments, including gaps.
-export function scheduleQuoteJobs(products, chains, network = "all") {
+export function scheduleQuoteJobs(
+  products,
+  chains,
+  network = "all",
+  priority = () => 0,
+) {
   const groups = products.map((product) => ({
     product,
     deployments: product.deployments
@@ -74,14 +79,23 @@ export function scheduleQuoteJobs(products, chains, network = "all") {
       .sort(
         (a, b) =>
           Number(supportsQuotes(chains[b.d.chain])) -
-            Number(supportsQuotes(chains[a.d.chain])) || a.index - b.index,
+            Number(supportsQuotes(chains[a.d.chain])) ||
+          priority(product, b.d) - priority(product, a.d) ||
+          a.index - b.index,
       )
       .map(({ d }) => d),
   }));
   const supported = [],
     unsupported = [];
   for (let round = 0; groups.some((g) => g.deployments[round]); round++) {
-    for (const { product, deployments } of groups) {
+    const ordered = groups
+      .filter((g) => g.deployments[round])
+      .sort(
+        (a, b) =>
+          priority(b.product, b.deployments[round]) -
+          priority(a.product, a.deployments[round]),
+      );
+    for (const { product, deployments } of ordered) {
       const deployment = deployments[round];
       if (!deployment) continue;
       (supportsQuotes(chains[deployment.chain]) ? supported : unsupported).push(

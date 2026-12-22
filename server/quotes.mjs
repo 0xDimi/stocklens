@@ -25,7 +25,12 @@ export function validateComparison(params) {
 export async function collectQuoteOptions(
   jobs,
   amount,
-  { budgetMs = 22_000, concurrency = 6, getOptions = getQuoteOptions } = {},
+  {
+    budgetMs = 22_000,
+    concurrency = 6,
+    getOptions = getQuoteOptions,
+    onQuote,
+  } = {},
 ) {
   const deadline = Date.now() + budgetMs;
   const grouped = await mapLimit(
@@ -40,6 +45,7 @@ export async function collectQuoteOptions(
           () =>
             getOptions(product, deployment, amount, {
               deadlineAt: deadline - 50,
+              onQuote,
             }),
           remaining,
         );
@@ -77,17 +83,47 @@ export async function collectQuoteOptions(
   return grouped.flat();
 }
 
-export async function compareStock({ id, amount, chain }) {
+// Prefer recent successful routes for a similar order size. Never reuse their prices.
+const successes = new Map();
+export async function compareStock({ id, amount, chain }, onQuote) {
   const { stock, warnings, catalogAt } = await resolveStock(id, true);
   const referenceWork = getFundamentals(stock);
-  const jobs = scheduleQuoteJobs(stock.products, CHAINS, chain);
-  const rows = await collectQuoteOptions(jobs, amount);
+  const key = (issuer, chain, address) =>
+    JSON.stringify([
+      issuer,
+      chain,
+      address,
+      Math.floor(Math.log10(Number(amount))),
+    ]);
+  const jobs = scheduleQuoteJobs(stock.products, CHAINS, chain, (p, d) => {
+    if (successes.get(key(p.issuer, d.chain, d.address)) > Date.now()) return 3;
+    if (p.wrapped) return -1;
+    return (
+      Number(["xstocks", "ondo"].includes(p.issuer)) +
+      Number(["Ethereum", "Solana", "Base"].includes(d.chain))
+    );
+  });
+  const [rows, reference] = await Promise.all([
+    collectQuoteOptions(jobs, amount, {
+      onQuote(row) {
+        if (row.expiresAt <= Date.now()) return;
+        if (successes.size >= 1000)
+          successes.delete(successes.keys().next().value);
+        successes.set(
+          key(row.issuer, row.chain, row.address),
+          Date.now() + 600000,
+        );
+        onQuote?.(row);
+      },
+    }),
+    referenceWork,
+  ]);
   return {
     stock,
     amount,
     chain,
     rows: rankQuotes(rows),
-    reference: await referenceWork,
+    reference,
     fetchedAt: Date.now(),
     catalogAt,
     warnings,

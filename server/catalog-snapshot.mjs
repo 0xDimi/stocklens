@@ -1,8 +1,10 @@
 import { readFile, writeFile, mkdir, rename, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
-import { gunzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { gunzip } from "node:zlib";
 
+const decompress = promisify(gunzip);
 export const catalogSchema = 1;
 export const defaultSeedPath = new URL(
   "./data/catalog-seed.json.gz",
@@ -21,7 +23,9 @@ export async function readSnapshot(path, { seed = false } = {}) {
   try {
     const bytes = await readFile(path);
     const value = JSON.parse(
-      seed ? gunzipSync(bytes).toString("utf8") : bytes.toString("utf8"),
+      seed
+        ? (await decompress(bytes)).toString("utf8")
+        : bytes.toString("utf8"),
     );
     if (seed) {
       const checksum = createHash("sha256")

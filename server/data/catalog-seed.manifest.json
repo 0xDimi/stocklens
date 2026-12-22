@@ -1,29 +1,29 @@
 {
-  "createdAt": "2026-10-26T14:42:30.088Z",
+  "createdAt": "2026-12-22T13:47:40.447Z",
   "rebuild": "Canonical model rebuilt from previously captured public source observations; original source timestamps preserved.",
-  "originalSnapshotAt": "2026-10-26T14:29:20.886Z",
+  "originalSnapshotAt": "2026-12-22T13:47:13.808Z",
   "identityReferences": "server/data/catalog-identity-references.json",
   "purpose": "Last successful identity observations for cold starts; runtime refreshes determine source availability. Identity data is not a live quote or guarantee of complete market coverage.",
   "sources": [
     {
       "name": "Reality public catalog",
       "url": "https://api.realityfinance.xyz/api/v1/rwa/assets/tickers",
-      "retrievedAt": "2026-10-26T14:25:52.466Z",
-      "records": 3334
+      "retrievedAt": "2026-12-22T13:47:13.808Z",
+      "records": 3344
     },
     {
       "name": "xStocks public API",
       "url": "https://api.xstocks.fi/api/v2/public/assets",
       "query": "pageSize=100&page=0..terminal",
-      "retrievedAt": "2026-10-26T14:25:52.466Z",
-      "records": 1474
+      "retrievedAt": "2026-12-22T13:47:13.808Z",
+      "records": 1554
     },
     {
       "name": "Ondo official contract list",
       "url": "https://docs.ondo.finance/addresses#ondo-stocks",
       "downloadUrl": "https://www.dropbox.com/scl/fi/qjfxyg748mx0dwi6up86d/EXTERNAL-Ondo-GM-Tokens-Ondo-GM-Tokens.csv?rlkey=n3no1w78wrah3umsl0nr9s77i&dl=1",
-      "retrievedAt": "2026-10-26T14:25:52.466Z",
-      "records": 458
+      "retrievedAt": "2026-12-22T13:47:13.808Z",
+      "records": 484
     },
     {
       "name": "CoinGecko underlying registry",
@@ -34,44 +34,44 @@
         "https://api.coingecko.com/api/v3/rwas/issuers/{id}",
         "https://api.coingecko.com/api/v3/rwas/{id}?tokens=true&tokenized_market_data=true"
       ],
-      "retrievedAt": "2026-10-26T14:25:34.553Z",
+      "retrievedAt": "2026-12-22T13:47:02.423Z",
       "universe": {
-        "underlyingRecords": 1049,
-        "securities": 1047,
-        "coinRegistryRecords": 22507,
-        "issuerCatalogs": 2,
-        "nativeMappings": 1
+        "underlyingRecords": 1918,
+        "securities": 1906,
+        "coinRegistryRecords": 20646,
+        "issuerCatalogs": 0,
+        "nativeMappings": 0
       },
       "discovery": {
-        "issuerCatalogs": 2,
-        "nativeMappings": 1,
-        "requestsToday": 4,
+        "issuerCatalogs": 0,
+        "nativeMappings": 0,
+        "requestsToday": 21,
         "requestLimit": 64,
         "nativeLimit": 24,
-        "day": "2026-10-26",
+        "day": "2026-11-10",
         "refreshing": false,
         "errors": [
           {
             "message": "Data provider rate limit reached. Please refresh shortly.",
-            "checkedAt": "2026-10-26T14:25:46.804Z"
+            "checkedAt": "2026-11-10T09:18:45.967Z"
           }
         ]
       }
     }
   ],
   "coverage": {
-    "assets": 3553,
-    "versions": 5393,
-    "deployments": 23624,
-    "pendingAssets": 160,
-    "wrappedVersions": 14,
+    "assets": 4019,
+    "versions": 5855,
+    "deployments": 25127,
+    "pendingAssets": 452,
+    "wrappedVersions": 13,
     "networks": 16,
     "quoteNetworks": 13,
     "issuers": [
       {
         "id": "reality",
         "name": "Reality",
-        "versions": 2936,
+        "versions": 3044,
         "networks": 2,
         "reviewed": true,
         "source": "https://realityfinance.xyz/"
@@ -79,7 +79,7 @@
       {
         "id": "xstocks",
         "name": "xStocks",
-        "versions": 1476,
+        "versions": 1560,
         "networks": 12,
         "reviewed": true,
         "source": "https://docs.xstocks.fi/docs/product-legal-overview"
@@ -87,34 +87,50 @@
       {
         "id": "ondo",
         "name": "Ondo",
-        "versions": 293,
+        "versions": 303,
         "networks": 5,
         "reviewed": true,
         "source": "https://docs.ondo.finance/ondo-stocks/legal-and-regulatory"
       },
       {
+        "id": "coinbase",
+        "name": "Coinbase",
+        "versions": 227,
+        "networks": 1,
+        "reviewed": true,
+        "source": "https://www.coinbase.com/en-ca/tokenize"
+      },
+      {
         "id": "robinhood",
         "name": "Robinhood",
-        "versions": 174,
+        "versions": 187,
         "networks": 1,
         "reviewed": true,
         "source": "https://robinhood.com/rhj/stocktokens/"
       },
       {
+        "id": "stove",
+        "name": "Stove",
+        "versions": 158,
+        "networks": 2,
+        "reviewed": true,
+        "source": "https://www.stove.finance/"
+      },
+      {
         "id": "dinari",
         "name": "Dinari",
-        "versions": 143,
+        "versions": 152,
         "networks": 5,
         "reviewed": true,
         "source": "https://docs.dinari.com/docs/faqs"
       },
       {
-        "id": "coinbase",
-        "name": "Coinbase",
-        "versions": 119,
+        "id": "bstocks",
+        "name": "bStocks",
+        "versions": 79,
         "networks": 1,
         "reviewed": true,
-        "source": "https://www.coinbase.com/en-ca/tokenize"
+        "source": "https://academy.binance.com/en/articles/what-are-bstocks-a-guide-to-tokenized-stocks-on-binance"
       },
       {
         "id": "anchored",
@@ -125,28 +141,12 @@
         "source": "https://docs.anchored.finance/"
       },
       {
-        "id": "bstocks",
-        "name": "bStocks",
-        "versions": 72,
-        "networks": 1,
-        "reviewed": true,
-        "source": "https://academy.binance.com/en/articles/what-are-bstocks-a-guide-to-tokenized-stocks-on-binance"
-      },
-      {
         "id": "backpack",
         "name": "Backpack Securities",
         "versions": 53,
         "networks": 1,
         "reviewed": true,
         "source": "https://learn.backpack.exchange/blog/introducing-backpack-securities"
-      },
-      {
-        "id": "stove",
-        "name": "Stove",
-        "versions": 34,
-        "networks": 1,
-        "reviewed": true,
-        "source": "https://www.stove.finance/"
       },
       {
         "id": "st0x",
@@ -159,49 +159,50 @@
       {
         "id": "rstock",
         "name": "rStocks · issuer unconfirmed",
-        "versions": 2,
+        "versions": 1,
         "networks": 1,
         "reviewed": false,
         "source": "https://www.coingecko.com/en/categories/tokenized-stock"
       }
     ],
     "unmappedPlatforms": [
-      "hyperliquid"
+      "hyperliquid",
+      "pharos"
     ],
     "scope": "Observed coverage from connected sources, not a guarantee of every token or venue. Issuer catalogs and native mappings refresh in the background; additional native grouping is checked when an asset is opened.",
     "registry": {
-      "underlyingRecords": 1049,
-      "securities": 1047,
-      "coinRegistryRecords": 22507,
-      "issuerCatalogs": 2,
-      "nativeMappings": 1
+      "underlyingRecords": 1918,
+      "securities": 1906,
+      "coinRegistryRecords": 20646,
+      "issuerCatalogs": 0,
+      "nativeMappings": 0
     },
     "discovery": {
-      "issuerCatalogs": 2,
-      "nativeMappings": 1,
-      "requestsToday": 4,
+      "issuerCatalogs": 0,
+      "nativeMappings": 0,
+      "requestsToday": 21,
       "requestLimit": 64,
       "nativeLimit": 24,
-      "day": "2026-10-26",
+      "day": "2026-11-10",
       "refreshing": false,
       "errors": [
         {
           "message": "Data provider rate limit reached. Please refresh shortly.",
-          "checkedAt": "2026-10-26T14:25:46.804Z"
+          "checkedAt": "2026-11-10T09:18:45.967Z"
         }
       ]
     },
-    "heldBackIssuerRecords": 600,
+    "heldBackIssuerRecords": 545,
     "reality": {
-      "records": 3334,
-      "identified": 2934,
-      "pending": 384
+      "records": 3344,
+      "identified": 3013,
+      "pending": 304
     }
   },
   "warnings": [
-    "200 issuer records held back because identity mappings are unconfirmed or inconsistent."
+    "215 issuer records held back because identity mappings are unconfirmed or inconsistent."
   ],
-  "snapshotSha256": "d048bc2b14a25b73c71a1f571099ea7b7fb235ca4c7695599a01ab2de9628249",
-  "compressedSha256": "f919729d53edc5127ec14d2c3aac43139cdd40a85bfc668f7164447dd8b096b4",
-  "compressedBytes": 3493282
+  "snapshotSha256": "ba2e1c5d7626269c8c3907fa6a7ce152cd5d785a1a6ad35b0fbd920678139104",
+  "compressedSha256": "4e32dcdfb515ad5d817bb00c068eca7341b59d44124ac680462e0299ea2a467d",
+  "compressedBytes": 3839621
 }

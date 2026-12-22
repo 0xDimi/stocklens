@@ -238,6 +238,8 @@ export function createStockPages({
     return (
       (product.deployments || [])
         .map((deployment) => {
+          if (!deployment.address)
+            return '<span class="stock-muted">Contract details pending</span>';
           const network = chain(deployment.chain);
           return `<div class="stock-contract"><span class="stock-network">${chainLogo(network.id, network.label)}${escape(network.label)}</span><span><small>Contract</small>${network.explorer ? link(network.explorer + deployment.address, deployment.address, "stock-address") : `<code class="stock-address">${escape(deployment.address)}</code>`}</span></div>`;
         })

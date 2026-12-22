@@ -1,5 +1,5 @@
 import { mergeMarketDetails } from "./market-model.mjs";
-import { readMarketDetails } from "./market-stream.mjs";
+import { readQuoteStream, readMarketDetails } from "./market-stream.mjs";
 import { findStocks, validBudget, assetById } from "./model.mjs";
 import {
   escape,
@@ -7,6 +7,7 @@ import {
   stamp,
   provider,
   external,
+  quoteTable,
   productsTable,
   purchaseSummary,
   marketsTable,
@@ -333,6 +334,31 @@ function sourceDetails(data = {}) {
 function renderResults() {
   if (!snapshot) return;
   visibleRows = filters(snapshot.rows);
+  const expanded = new Set(
+    [...document.querySelectorAll(".quote-row[open]")].map(
+      (el) => el.dataset.routeId,
+    ),
+  );
+  function restoreExpanded() {
+    if (!expanded.size) return;
+    for (const el of document.querySelectorAll(".quote-row"))
+      if (expanded.has(el.dataset.routeId)) {
+        el.open = true;
+        const group = el.parentElement.closest("details");
+        if (group) group.open = true;
+      }
+  }
+  if (snapshot.partial) {
+    $("#decision-summary").textContent =
+      "Checking more routes. Ranking will appear when the comparison finishes.";
+    $("#result-count").textContent = visibleRows.length;
+    $("#results").innerHTML = visibleRows.length
+      ? quoteTable(visibleRows, { bestId: null })
+      : '<p class="empty-results">Checking routes for these filters…</p>';
+    restoreExpanded();
+    tick();
+    return;
+  }
   const sourceWarnings = (snapshot.warnings || []).filter((w) =>
     /CoinGecko prices unavailable/.test(w),
   );
@@ -352,6 +378,7 @@ function renderResults() {
       ? quoteComparison(visibleRows, { reference: displayedQuoteReference })
       : '<p class="empty-results">No quoted-chain deployments match these filters. Try All chains or explore Markets.</p>';
   }
+  if (view === "quotes") restoreExpanded();
   if (view === "markets")
     $("#results").innerHTML = visibleRows.length
       ? marketsTable(visibleRows)
@@ -446,6 +473,22 @@ async function loadView(enrich = false) {
   }
   updateUrl();
   if (view === "terms") {
+    try {
+      const response = await fetch(
+        "/api/catalog?view=asset&id=" + encodeURIComponent(selected.id),
+        { signal: AbortSignal.timeout(10000) },
+      );
+      const data = await response.json();
+      if (id !== requestId) return;
+      if (!response.ok || data.stock?.id !== selected.id) throw new Error();
+      selected = data.stock;
+    } catch {
+      if (id !== requestId) return;
+      $("#results").innerHTML =
+        '<p class="empty-results">Terms unavailable. Refresh to retry.</p>';
+      $("#refresh").disabled = false;
+      return;
+    }
     snapshot = {
       rows: selected.products.filter(
         (p) =>
@@ -486,13 +529,23 @@ async function loadView(enrich = false) {
     const response = await fetch(
       `/api/${view === "quotes" ? "compare" : view}?${query}`,
       {
+        headers: view === "quotes" ? { Accept: "application/x-ndjson" } : {},
         signal: AbortSignal.any([
           controller.signal,
           AbortSignal.timeout(40000),
         ]),
       },
     );
-    const data = await response.json();
+    const arriving = new Map();
+    const data =
+      view === "quotes"
+        ? await readQuoteStream(response, (row) => {
+            if (id !== requestId) return;
+            arriving.set(row.id, row);
+            snapshot = { partial: true, rows: [...arriving.values()] };
+            renderResults();
+          })
+        : await response.json();
     if (id !== requestId) return;
     if (!response.ok)
       throw new Error(data.error || "The data source could not be reached.");
@@ -506,6 +559,8 @@ async function loadView(enrich = false) {
     renderResults();
   } catch (error) {
     if (id !== requestId || error.name === "AbortError") return;
+    snapshot = null;
+    $("#decision-summary").textContent = "";
     $("#freshness").textContent = "Source unavailable";
     $("#result-count").textContent = "0";
     $("#results").innerHTML =
@@ -519,10 +574,11 @@ async function loadView(enrich = false) {
 }
 function tick() {
   if (view !== "quotes" || !snapshot) return;
-  $("#decision-summary").innerHTML = purchaseSummary(
-    visibleRows,
-    displayedQuoteReference,
-  );
+  if (!snapshot.partial)
+    $("#decision-summary").innerHTML = purchaseSummary(
+      visibleRows,
+      displayedQuoteReference,
+    );
   const coverage = $(".quote-coverage");
   if (coverage) coverage.innerHTML = quoteCoverageMarkup(visibleRows);
   $("#comparison-status").textContent =
@@ -540,6 +596,10 @@ function tick() {
       Number(el.dataset.expires) > 0 &&
       Number(el.dataset.expires) <= Date.now();
     el.classList.toggle("stale", expired);
+    if (expired) {
+      el.classList.remove("best");
+      el.querySelector(".best-label")?.remove();
+    }
     const summary = el.querySelector("summary"),
       label = summary?.getAttribute("aria-label");
     if (expired && label && !label.endsWith(" · Expired quote"))
@@ -587,7 +647,7 @@ function selectStock(id, issuerId = "all", includeWrapped = false) {
 async function initialize() {
   discover.loading();
   try {
-    const response = await fetch("/api/catalog");
+    const response = await fetch("/api/catalog?view=index");
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Catalog unavailable.");
     stocks = data.stocks;
@@ -1109,7 +1169,17 @@ function toggleSaved(id) {
   renderStocks();
   renderHeading();
 }
-function showCoverage() {
+async function showCoverage() {
+  try {
+    const response = await fetch("/api/catalog?view=pending", {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) throw new Error();
+    pendingProducts = (await response.json()).pendingProducts;
+  } catch {
+    pendingProducts = [];
+  }
+  if ($("#coverage-dialog").open) return;
   const products = stocks.flatMap((s) => s.products),
     networks = [
       ...new Set(products.flatMap((p) => p.deployments.map((d) => d.chain))),

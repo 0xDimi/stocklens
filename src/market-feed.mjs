@@ -126,13 +126,50 @@ export function createMarketFeed({
     tail = work;
     return work;
   }
-  return async (page) => {
+  return async (page, { stocks, onSnapshot } = {}) => {
     if (!Number.isInteger(page) || page < 1 || page > 10)
       throw new Error("Choose a market page from 1 to 10.");
-    const response = await fetcher("/api/screener?page=" + page);
+    const cacheKey = "stocklens:prices:v1:" + page;
+    const previous = onSnapshot && read(cacheKey);
+    const age = now() - Date.parse(previous?.retrievedAt);
+    if (
+      previous &&
+      age >= 0 &&
+      age < 86400000 &&
+      Array.isArray(previous.rows) &&
+      previous.rows.length <= 250
+    ) {
+      const identities = new Map(stocks?.map((s) => [s.id, s.rwaId]));
+      onSnapshot({
+        ...previous,
+        stale: true,
+        rows: previous.rows.filter(
+          (r) => r?.rwaId && identities.get(r.id) === r.rwaId,
+        ),
+      });
+    }
+    const response = await fetcher(
+      "/api/screener?page=" + page + (stocks ? "&view=prices" : ""),
+      { signal: AbortSignal.timeout(15000) },
+    );
     const base = await response.json();
     if (!response.ok || !Array.isArray(base.rows))
       throw new Error(base.error || "Market data unavailable.");
+    if (stocks) {
+      if (base.retrievedAt && base.rows.length) {
+        save(cacheKey, base);
+        if (base.stale) onSnapshot?.(base);
+      }
+      const observed = new Map(base.rows.map((r) => [r.id, r]));
+      base.rows = stocks.map(
+        ({ id, rwaId }) =>
+          observed.get(id) || {
+            id,
+            rwaId: rwaId || (id.startsWith("cg:") ? id.slice(3) : null),
+            market: null,
+          },
+      );
+    }
     const saved = cached(page);
     if (
       !base.stale &&

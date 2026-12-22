@@ -218,7 +218,7 @@ export function quoteTable(rows, { reference, bestId } = {}) {
               ? `${number(r.equivalentShares, 4)} equivalent shares, ${number(r.effectivePrice)} USDC per equivalent share, before network costs`
               : `${number(r.tokenQuantity, 4)} token units; share conversion unavailable`
             : "quote unavailable";
-        return `<details class="quote-row ${best && best.id === r.id ? "best" : ""} ${quoted ? "" : "unavailable-row"} ${expired ? "stale" : ""} ${adverse ? "adverse-quote" : ""}" data-expires="${r.expiresAt || ""}" data-quote-provider="${escape(quoteProvider)}">
+        return `<details class="quote-row ${best && best.id === r.id ? "best" : ""} ${quoted ? "" : "unavailable-row"} ${expired ? "stale" : ""} ${adverse ? "adverse-quote" : ""}" data-route-id="${escape(r.id)}" data-expires="${r.expiresAt || ""}" data-quote-provider="${escape(quoteProvider)}">
       <summary aria-label="${escape(r.symbol)} on ${escape(r.chainLabel)}: ${description}">
         <span class="token-cell">${mark(r)}<span><strong>${escape(r.symbol)}</strong><small>${escape(provider(r).name)}${best && best.id === r.id ? '<span class="best-label">Most exposure</span>' : ""}${adverse ? '<span class="quote-caution">Large price difference</span>' : ""}</small></span></span>
         <span class="chain-cell"><span class="named-network">${chainLogo(r.chain, r.chainLabel)}${escape(r.chainLabel)}</span><small class="named-venue">${venueLogo(quoteProvider)}Quote via ${escape(quoteProvider)}</small>${venues.length ? `<small class="liquidity-venues" title="The exchanges or liquidity sources reported by this quote provider.">Liquidity: ${escape(venueLabels.join(", "))}</small>` : ""}</span>

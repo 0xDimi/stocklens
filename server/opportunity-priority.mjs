@@ -1,4 +1,4 @@
-// Startup order only. ISINs in descending observed pool liquidity from the
+// Startup scheduling only. ISINs in descending observed pool liquidity from the
 // Dec 22, 2026 DEX Screener scan. No prices or eligibility survive restart.
 export const priority = new Map(
   [

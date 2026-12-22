@@ -216,6 +216,18 @@ export function createFeed({ catalog, spots, reference, now }) {
               (a, b) =>
                 (history.get(a.id)?.full ?? 0) - (history.get(b.id)?.full ?? 0),
             );
+    // Give incomplete startup batches a second pass after the provider cache
+    // expires. Reserve at most 24 of the existing 90 discovery slots, leaving
+    // room for new listings even during a prolonged partial outage.
+    if (!initial && explore.length) {
+      const retries = explore
+        .filter((s) => history.get(s.id)?.recover)
+        .slice(0, 24);
+      const priorityIds = new Set(retries.map((s) => s.id));
+      explore.sort(
+        (a, b) => Number(priorityIds.has(b.id)) - Number(priorityIds.has(a.id)),
+      );
+    }
     const starting = initial && explore.length > 0;
     const wide =
       starting ||
@@ -297,10 +309,15 @@ export function createFeed({ catalog, spots, reference, now }) {
           stock.products.some((p) =>
             p.deployments.some((d) => checked.has(contractKey(d))),
           );
+        const recover =
+          starting &&
+          priority.has(id) &&
+          (!found.has(id) || found.size * 2 < batch.length);
         history.set(id, {
           full: t,
           attempted,
-          retry: t + (attempted ? 1800000 : 180000),
+          recover,
+          retry: t + (recover ? 60000 : attempted ? 1800000 : 180000),
         });
       }
       const entry = found.get(id),
@@ -318,6 +335,10 @@ export function createFeed({ catalog, spots, reference, now }) {
       } else {
         tracked.delete(id);
         refs.delete(id);
+        if (prior && !wide && history.has(id)) {
+          history.get(id).recover = true;
+          history.get(id).retry = now() + 60000;
+        }
       }
     }
     if (wide && !starting) nextDiscovery = t + 45000;

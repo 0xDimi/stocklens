@@ -505,3 +505,56 @@ test("extended network discovery requires matching chain, contract and units", a
   assert.equal(prices.get(id).price, 5);
   assert.equal(calls, 1);
 });
+test("missed startup pools retry ahead of the long tail without expanding discovery batches", async () => {
+  const { priority } = await import("../server/opportunity-priority.mjs");
+  const { validIsin } = await import("../server/issuer-catalog.mjs");
+  const ids = [...priority.keys()].slice(0, 24);
+  for (let n = 0; ids.length < 240; n++) {
+    const code = "US" + String(n).padStart(10, "0");
+    if (validIsin(code)) ids.push(code);
+  }
+  const stocks = ids.map((id, i) => ({
+    ...stock,
+    id,
+    ticker: "TEST" + i,
+    products: [
+      {
+        ...stock.products[0],
+        deployments: [
+          { ...a, address: "0x" + (i + 1).toString(16).padStart(40, "0") },
+        ],
+      },
+    ],
+  }));
+  let t = now;
+  const batches = [];
+  const feed = createFeed({
+    now: () => t,
+    catalog: async () => ({ stocks }),
+    reference: async () => null,
+    spots: async (items, { onObservation, onChecked }) => {
+      batches.push(items.map((s) => s.id));
+      for (const item of items) {
+        const deployment = item.products[0].deployments[0];
+        onChecked([{ deployment }]);
+        if (item.id === ids[0] && batches.length > 1)
+          onObservation({
+            ...a,
+            id: item.id,
+            at: t,
+            address: deployment.address,
+          });
+      }
+    },
+  });
+  await feed.tick();
+  t += 2000;
+  await feed.tick();
+  assert.equal(feed.snapshot().rows.length, 0);
+  t += 60000;
+  await feed.tick();
+  assert.ok(batches[2].includes(ids[0]));
+  assert.equal(batches[2].length, 90);
+  assert.equal(batches[2].filter((id) => !batches[0].includes(id)).length, 66);
+  assert.equal(feed.snapshot().rows.length, 1);
+});

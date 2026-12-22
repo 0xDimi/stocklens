@@ -94,6 +94,18 @@ for (const [path, [file, type]] of files)
       .update(path)
       .update(readFileSync(new URL(file, import.meta.url)));
 const assetRevision = revisionHash.digest("hex").slice(0, 12);
+// Fetch the same static import graph in parallel on a direct Opportunities visit.
+// versionAsset applies the same revision to preload URLs and module imports.
+const opportunityPreloads = [
+  '<link rel="preload" href="/api/opportunities" as="fetch" crossorigin="anonymous" />',
+  ...[...files.keys()]
+    .filter(
+      (name) =>
+        name.endsWith(".mjs") &&
+        !["/src/theme.mjs", "/src/app.mjs"].includes(name),
+    )
+    .map((name) => `<link rel="modulepreload" href="${name}" />`),
+].join("\n    ");
 function versionAsset(body, type) {
   if (type.startsWith("text/html"))
     return body
@@ -652,7 +664,16 @@ export function createApp({
           );
           send(
             200,
-            versionAsset(addPageMetadata(html, page), "text/html"),
+            versionAsset(
+              addPageMetadata(
+                url.pathname === "/" &&
+                  url.searchParams.get("page") === "opportunities"
+                  ? html.replace("</head>", opportunityPreloads + "\n  </head>")
+                  : html,
+                page,
+              ),
+              "text/html",
+            ),
             "text/html; charset=utf-8",
           );
           return;

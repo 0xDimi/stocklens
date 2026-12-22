@@ -36,6 +36,19 @@ test("every real browser module import is publicly served at the same revision",
     }
   }
   await read(entry);
+  const opportunities = await (
+    await fetch(base + "/?page=opportunities")
+  ).text();
+  assert.match(opportunities, /rel="preload" href="\/api\/opportunities"/);
+  assert.doesNotMatch(html, /href="\/api\/opportunities"/);
+  const hints = Array.from(
+    opportunities.matchAll(/rel="modulepreload" href="([^"]+)"/g),
+    (m) => m[1],
+  );
+  assert.deepEqual(
+    hints.sort(),
+    [...visited].filter((url) => url !== entry).sort(),
+  );
   assert.ok([...visited].some((p) => p.includes("quote-support.mjs")));
   assert.equal(
     (await fetch(base + "/server/issuer-conversions.mjs")).status,

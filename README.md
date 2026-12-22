@@ -25,11 +25,13 @@ Open a stock for its price history, issuers, networks and contracts. Select up t
 
 ## Opportunities
 
-[Opportunities](https://stocklens-osft.onrender.com/?page=opportunities) ranks share-equivalent pool prices for a fixed panel of 12 stocks and ETFs. Compare a pool with a synchronized Nasdaq price, the last close, another issuer or another network. The page lists its coverage and missing references. The default liquidity floor is $10,000 per pool.
+[Opportunities](https://stocklens-osft.onrender.com/?page=opportunities) ranks share-equivalent pool prices across eligible stocks and ETFs in the catalog. Compare a pool with a synchronized Nasdaq price, the last close, another issuer or another network. The page lists its coverage and missing references. The default liquidity floor is $10,000 per pool.
 
 Check a row for an indicative buy at 100, 1,000, 5,000 or 10,000 USDC. In the live reference view you can check up to three rows in the selected order. The buy ranking excludes expired quotes, unverified conversions, reported price impact above 5% and absolute gaps above 5%. An observed price gap does not establish a profitable trade. Gas, approvals, bridging, access restrictions and resale proceeds are outside the calculation.
 
-The server shares each on-demand scan for a minute and limits checks to two concurrent routes and 30 starts per minute. Run `npm run integration:opportunities` against the local server to check coverage and all four order sizes with real providers.
+The server primes one batch and shares an in-memory feed across visitors. The first batches prioritize previously liquid ISINs with no saved prices. A rolling sweep checks up to 90 more candidates every 45 seconds while active, with a 30-minute revisit target. Stocks must have valid ISINs and unambiguous supported contracts. Eligible contracts target 60, 85 or 125 seconds between checks by liquidity. Actual intervals depend on provider response times. Discovery pauses after two minutes without readers and restarts on demand.
+
+Pool and live reference observations expire within five minutes and must be within two minutes of one another. Only closed-session references can use an older trade date. Gaps above 5% in either direction are counted separately and excluded. A new process starts with empty rankings, and missing providers can reduce coverage. Buy checks are limited to two concurrent routes and 30 starts per minute. Run `npm run integration:opportunities` against the local server to check coverage and all four order sizes with real providers.
 
 ## Explore issuers
 

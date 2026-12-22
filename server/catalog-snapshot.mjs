@@ -18,6 +18,51 @@ export function validSnapshot(value) {
     (!value.catalog || Array.isArray(value.catalog.stocks))
   );
 }
+// Catalog snapshots are plain JSON. Serialize the large registry and issuer
+// arrays incrementally so checksum verification and atomic refresh don't each
+// allocate a full UTF-16 catalog string plus another full UTF-8 copy.
+function* pieces(value, depth = 0) {
+  if (Array.isArray(value) && value.length > 64) {
+    yield "[";
+    for (let i = 0; i < value.length; i += 64) {
+      if (i) yield ",";
+      yield JSON.stringify(value.slice(i, i + 64)).slice(1, -1);
+    }
+    yield "]";
+  } else if (
+    depth < 4 &&
+    value &&
+    Object.getPrototypeOf(value) === Object.prototype &&
+    typeof value.toJSON !== "function"
+  ) {
+    yield "{";
+    let first = true;
+    for (const [key, child] of Object.entries(value)) {
+      if (
+        child === undefined ||
+        typeof child === "function" ||
+        typeof child === "symbol"
+      )
+        continue;
+      if (!first) yield ",";
+      first = false;
+      yield JSON.stringify(key) + ":";
+      yield* pieces(child, depth + 1);
+    }
+    yield "}";
+  } else yield JSON.stringify(value);
+}
+function* chunks(snapshot) {
+  let buffer = "";
+  for (const part of pieces(snapshot)) {
+    buffer += part;
+    if (buffer.length >= 131072) {
+      yield buffer;
+      buffer = "";
+    }
+  }
+  if (buffer) yield buffer;
+}
 export async function readSnapshot(path, { seed = false } = {}) {
   if (!path) return null;
   try {
@@ -28,11 +73,10 @@ export async function readSnapshot(path, { seed = false } = {}) {
         : bytes.toString("utf8"),
     );
     if (seed) {
-      const checksum = createHash("sha256")
-        .update(JSON.stringify(value.snapshot))
-        .digest("hex");
-      if (value.sha256 !== checksum || !validSnapshot(value.snapshot))
-        return null;
+      if (!validSnapshot(value.snapshot)) return null;
+      const hash = createHash("sha256");
+      for (const chunk of chunks(value.snapshot)) hash.update(chunk);
+      if (value.sha256 !== hash.digest("hex")) return null;
       return value.snapshot;
     }
     return validSnapshot(value) ? value : null;
@@ -44,7 +88,11 @@ export async function writeSnapshot(path, value) {
   const tmp = path + "." + randomUUID() + ".tmp";
   try {
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-    await writeFile(tmp, JSON.stringify(value), { mode: 0o600 });
+    await writeFile(
+      tmp,
+      validSnapshot(value) ? chunks(value) : JSON.stringify(value),
+      { mode: 0o600 },
+    );
     await rename(tmp, path);
     return null;
   } catch {

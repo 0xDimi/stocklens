@@ -10,6 +10,20 @@ const NETWORKS = {
   Base: "base",
   Ink: "ink",
 };
+// Keep wider discovery off the latency-sensitive single-stock path.
+const discoveryNetworks = {
+  ...NETWORKS,
+  Arbitrum: "arbitrum",
+  Avalanche: "avalanche",
+  Optimism: "optimism",
+  Mantle: "mantle",
+  Monad: "monad",
+  HyperEVM: "hyperevm",
+  XLayer: "xlayer",
+  Morph: "morph",
+};
+export const supportsSpotDiscovery = (chain) =>
+  Object.hasOwn(discoveryNetworks, chain);
 const API = "https://api.dexscreener.com";
 const read = sourceClient(
   "DEX Screener",
@@ -18,6 +32,7 @@ const read = sourceClient(
   () => ({}),
   {
     validate: Array.isArray,
+    maxObservations: 100,
   },
 );
 const key = (chain, address) =>
@@ -72,7 +87,7 @@ export function parseSpotPairs(data, candidates, retrievedAt) {
     for (const candidate of candidates) {
       const { deployment, product, stock } = candidate;
       if (
-        pair.chainId !== NETWORKS[deployment.chain] ||
+        pair.chainId !== discoveryNetworks[deployment.chain] ||
         !pair.baseToken?.address ||
         key(deployment.chain, pair.baseToken.address) !==
           key(deployment.chain, deployment.address)
@@ -109,10 +124,13 @@ export async function getSpotObservations(
     getUnits = getSpotUnits,
     now = Date.now,
     budgetMs = 8000,
+    discovery = false,
+    onChecked = () => {},
     onObservation = () => {},
     onMissing = () => {},
   } = {},
 ) {
+  const networks = discovery ? discoveryNetworks : NETWORKS;
   const deadline = Date.now() + budgetMs;
   const remaining = () => Math.max(1, deadline - Date.now());
   const fresh = (at) =>
@@ -127,14 +145,14 @@ export async function getSpotObservations(
         product.deployments
           .filter(
             (deployment) =>
-              NETWORKS[deployment.chain] &&
+              networks[deployment.chain] &&
               validAddress(deployment.chain, deployment.address),
           )
           .map((deployment) => ({ stock, product, deployment })),
       ),
   );
   const groups = [];
-  for (const [chain, network] of Object.entries(NETWORKS)) {
+  for (const [chain, network] of Object.entries(networks)) {
     const selected = candidates.filter((c) => c.deployment.chain === chain);
     const addresses = [
       ...new Set(selected.map((c) => c.deployment.address)),
@@ -220,11 +238,16 @@ export async function getSpotObservations(
   // all chains. A slow conversion must not serialize alternatives for a stock.
   const queued = [],
     jobs = [];
-  const chains = Object.keys(NETWORKS);
+  const chains = Object.keys(networks);
   let active = 0,
     nextChain = 0;
   const pump = () => {
-    while (accepting && Date.now() < deadline && active < 6 && queued.length) {
+    while (
+      accepting &&
+      Date.now() < deadline &&
+      active < (discovery ? 3 : 6) &&
+      queued.length
+    ) {
       // Alternate ready chains when capacity opens instead of letting the first
       // large response monopolize all subsequent conversion slots.
       let index = -1;
@@ -268,6 +291,7 @@ export async function getSpotObservations(
       );
       const at = Date.parse(result?.retrievedAt);
       if (result?.stale || !fresh(at)) return;
+      onChecked(selected);
       const deployments = new Set();
       for (const row of parseSpotPairs(
         result.data,

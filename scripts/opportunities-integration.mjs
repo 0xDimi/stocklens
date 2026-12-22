@@ -16,11 +16,20 @@ async function get(params = {}) {
   return response.json();
 }
 const started = Date.now();
-const [data, shared] = await Promise.all([get(), get()]);
-assert.equal(data.at, shared.at);
+let data = await get();
+const responseMs = Date.now() - started;
+while ((data.warming || !data.rows.length) && Date.now() - started < 90000) {
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  data = await get();
+}
+const shared = await get();
+assert.ok(shared.at >= data.at);
+assert.ok(data.monitored >= new Set(data.rows.map((r) => r.id)).size);
+assert.ok(data.candidates >= data.monitored);
+assert.equal(new Set(data.rows.map(keyFor)).size, data.rows.length);
 assert.ok(data.rows.length > 0);
 for (const r of data.rows) {
-  assert.ok(usablePool(r, data.at));
+  assert.ok(usablePool(r, data.serverAt));
   assert.ok(data.panel.includes(r.ticker));
   assert.equal(r.price, r.rawPrice / r.sharesPerToken);
 }
@@ -30,6 +39,7 @@ for (const mode of ["listed", "close", "issuers", "chains"]) {
   counts[mode] = gaps.length;
   for (const { a, b, gap } of gaps) {
     assert.equal(a.id, b.id);
+    assert.ok(Math.abs(gap) <= 5 + 1e-10);
     const expected =
       100 *
       (["listed", "close"].includes(mode)
@@ -39,6 +49,9 @@ for (const mode of ["listed", "close", "issuers", "chains"]) {
   }
 }
 console.log({
+  responseMs,
+  monitored: data.monitored,
+  candidates: data.candidates,
   scanMs: Date.now() - started,
   scanned: data.scanned,
   pools: data.rows.length,

@@ -165,7 +165,10 @@ export function sourceClient(
           retrievedAt: new Date().toISOString(),
           expires: Date.now() + ttl,
         };
-        if (observations.size >= 500 && !observations.has(path))
+        if (
+          observations.size >= (options.maxObservations ?? 500) &&
+          !observations.has(path)
+        )
           observations.delete(observations.keys().next().value);
         observations.set(path, value);
         if (options.cacheFile) await store.save(observations);

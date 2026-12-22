@@ -61,6 +61,7 @@ export function createOpportunities(root) {
     mode = "listed",
     visible = false,
     loading = false,
+    pollAt = 0,
     clock = () => Date.now(),
     timer,
     selected = "",
@@ -100,11 +101,15 @@ export function createOpportunities(root) {
     const pair = pairMode(mode),
       now = clock();
     const f = filters();
+    let outliers = 0;
     const lists = Object.fromEntries(
       Object.keys(modes).map((m) => [
         m,
         rankGaps(data?.rows || [], m, now, {
           ...f,
+          onOutlier: () => {
+            if (m === mode) outliers++;
+          },
           side: pairMode(m) ? "all" : f.side,
           issuer: m === "issuers" ? "" : f.issuer,
           network: m === "chains" ? "" : f.network,
@@ -113,20 +118,25 @@ export function createOpportunities(root) {
     );
     gaps = lists[mode];
     const eligible = (data?.rows || []).filter((r) => usablePool(r, now));
-    const covered = new Set(eligible.map((r) => r.ticker));
+    const covered = new Map(eligible.map((r) => [r.id, r.ticker]));
     const synchronized = new Set(
       eligible
         .filter((r) => referenceMode(r.reference, r.at, now))
-        .map((r) => r.ticker),
+        .map((r) => r.id),
     );
     const next = JSON.stringify([
       Object.values(lists).map((list) => list.map(gapKey)),
+      outliers,
       [...covered],
       [...synchronized],
     ]);
     if (!force && signature === next) return;
     signature = next;
-    if (selected && !gaps.some((g) => gapKey(g) === selected)) clearCheck();
+    if (selected) {
+      const current = gaps.find((g) => gapKey(g) === selected);
+      if (!current) clearCheck();
+      else if (lastCheck?.g) lastCheck.g = current;
+    }
     root.querySelectorAll("[data-mode]").forEach((b) => {
       b.setAttribute("aria-pressed", b.dataset.mode === mode);
       b.textContent =
@@ -140,31 +150,34 @@ export function createOpportunities(root) {
     $("#op-batch").textContent =
       "Check first " + count + " · $" + number(amount(), 0);
     $("#op-count").textContent = data
-      ? `${gaps.length} gaps · ${new Set(gaps.map((g) => g.a.id)).size} assets shown · ${data.scanned} scanned`
+      ? `${gaps.length} gaps · ${new Set(gaps.map((g) => g.a.id)).size} assets shown${outliers ? " · " + outliers + " above 5% excluded" : ""}`
       : "";
     if (data) {
-      const missing = data.panel.filter((t) => !covered.has(t));
-      const noRef = data.panel.filter(
-        (t) => covered.has(t) && !synchronized.has(t),
-      );
+      const stocks = new Set(
+        eligible.filter((r) => r.category === "Stock").map((r) => r.id),
+      ).size;
+      const etfs = new Set(
+        eligible.filter((r) => r.category === "ETF").map((r) => r.id),
+      ).size;
+      const noRef = [...covered]
+        .filter(([id]) => !synchronized.has(id))
+        .map(([, ticker]) => ticker);
       $("#op-universe").textContent =
-        "Fixed panel: " +
-        data.panel.join(", ") +
-        ". " +
-        (missing.length
-          ? "No eligible pool: " + missing.join(", ") + ". "
-          : "") +
+        `${data.scanned} of ${data.candidates} catalog candidates checked since startup. Current pools include ${stocks} stocks and ${etfs} ETFs. Discovery runs in batches while the page is in use. Eligible pools refresh automatically. Gaps above 5% in either direction are excluded from rankings. ` +
         (noRef.length
-          ? "No comparable Nasdaq reference: " + noRef.join(", ") + ". "
-          : "") +
-        "Scans are shared for 60 seconds. Refresh to check again.";
+          ? "No comparable Nasdaq reference for " +
+            noRef.sort().join(", ") +
+            "."
+          : "");
     }
     $("#op-time").textContent = data
-      ? covered.size +
-        " assets with pools · " +
+      ? Math.max(data.monitored, covered.size) +
+        " monitored · " +
+        covered.size +
+        " with pools · " +
         synchronized.size +
-        " with references · " +
-        stamp(data.at)
+        " with references" +
+        (data.at ? " · " + stamp(data.at) : "")
       : "";
     $("#op-basis").textContent = pair
       ? "Higher pool price relative to the lower one, within two minutes. These are observations, not tradable spreads."
@@ -173,17 +186,19 @@ export function createOpportunities(root) {
         : "Negative gaps mean the pool price is below Nasdaq. A buy quote can differ from the observed pool price.";
     $("#op-results").innerHTML = !data
       ? ""
-      : !gaps.length
-        ? `<p class="op-empty">No qualifying gaps in this view. Check the reference session, refresh the scan or adjust the filters.</p>`
-        : `<table><thead><tr><th>Asset</th><th>${pair ? "Lower pool" : "Token"}</th><th>Pool / share</th><th>${pair ? "Higher pool" : mode === "close" ? "Last close" : "Nasdaq"}</th><th>Gap</th><th>${pair ? "Lower pool liquidity" : "Liquidity"}</th><th>Snapshot</th><th>Buy check</th></tr></thead><tbody>${gaps
-            .map((g, i) => {
-              const { a, b, gap } = g,
-                open = selected === gapKey(g);
-              return `<tr class="op-row"><td><a class="op-asset" href="/stock/${encodeURIComponent(a.id)}">${stockLogo(a)}${e(a.ticker)}</a></td><td>${route(a)}</td><td data-field="Pool / share">${money(a.price)}</td><td data-field="${pair ? "Higher" : mode === "close" ? "Close" : "Nasdaq"}">${money(b.price)}<small>${pair ? e(b.symbol) + " · " + e(network(b)) : b.priceDate ? e(b.priceDate) : stamp(b.at)}</small></td>
+      : !gaps.length && data.warming
+        ? ""
+        : !gaps.length
+          ? `<p class="op-empty">No qualifying gaps in this view. Check the reference session, refresh the scan or adjust the filters.</p>`
+          : `<table><thead><tr><th>Asset</th><th>${pair ? "Lower pool" : "Token"}</th><th>Pool / share</th><th>${pair ? "Higher pool" : mode === "close" ? "Last close" : "Nasdaq"}</th><th>Gap</th><th>${pair ? "Lower pool liquidity" : "Liquidity"}</th><th>Snapshot</th><th>Buy check</th></tr></thead><tbody>${gaps
+              .map((g, i) => {
+                const { a, b, gap } = g,
+                  open = selected === gapKey(g);
+                return `<tr class="op-row"><td><a class="op-asset" href="/stock/${encodeURIComponent(a.id)}">${stockLogo(a)}${e(a.ticker)}</a></td><td>${route(a)}</td><td data-field="Pool / share">${money(a.price)}</td><td data-field="${pair ? "Higher" : mode === "close" ? "Close" : "Nasdaq"}">${money(b.price)}<small>${pair ? e(b.symbol) + " · " + e(network(b)) : b.priceDate ? e(b.priceDate) : stamp(b.at)}</small></td>
  <td class="op-gap ${pair ? "" : gap < 0 ? "below" : "above"}">${pair ? number(gap) + "%" : percent(gap)}<small>${pair ? "Difference" : gap < 0 ? "Discount" : "Premium"}</small></td>
  <td data-field="Liquidity">${compact(a.liquidity)}</td><td data-field="Observed">${stamp(a.at)}</td><td><button data-check="${i}" aria-expanded="${open}">${open ? "Close" : a.canQuote && (!pair || b.canQuote) ? "Check $" + number(amount(), 0) : "Details"}</button></td></tr>${open ? `<tr><td colspan="8">${detail(g)}</td></tr>` : ""}`;
-            })
-            .join("")}</tbody></table>`;
+              })
+              .join("")}</tbody></table>`;
     if (selected) showCheck();
   }
   function showCheck() {
@@ -241,9 +256,10 @@ export function createOpportunities(root) {
   function showBuys() {
     if (!batch) return;
     const list = checkedBuys(
-      batch.items.filter((item) =>
-        gaps.some((g) => keyFor(g.a) === keyFor(item.a)),
-      ),
+      batch.items.flatMap((item) => {
+        const current = gaps.find((g) => keyFor(g.a) === keyFor(item.a));
+        return current ? [{ ...current, quotes: item.quotes }] : [];
+      }),
       amount(),
       clock(),
     );
@@ -291,26 +307,30 @@ export function createOpportunities(root) {
     try {
       const quotes = await Promise.all(rows.map(fetchQuotes));
       if (id !== sequence) return;
-      lastCheck = { quotes, g };
+      lastCheck = {
+        quotes,
+        g: gaps.find((row) => gapKey(row) === selected) ?? g,
+      };
     } catch (err) {
       if (id !== sequence) return;
       lastCheck = { error: err.message };
     }
     showCheck();
   }
-  async function scan() {
+  async function scan(auto = false) {
     if (loading) return;
     loading = true;
     $("#op-refresh").disabled = true;
-    $("#op-status").textContent =
-      "Checking pools, share conversions and Nasdaq references…";
+    if (!auto)
+      $("#op-status").textContent =
+        "Checking pools, share conversions and Nasdaq references…";
     try {
       const response = await fetch("/api/opportunities", {
         signal: AbortSignal.timeout(21000),
       });
       const body = await response.json();
       if (!response.ok) throw Error(body.error);
-      clearCheck();
+      if (!auto) clearCheck();
       data = body;
       const received = Date.now(),
         mono = performance.now();
@@ -328,26 +348,42 @@ export function createOpportunities(root) {
           [...new Map(data.rows.map((r) => [r[field], text(r)]))]
             .map(([k, v]) => option(k, v))
             .join("");
-        if ([...select.options].some((o) => o.value === prior))
-          select.value = prior;
+        if (prior && ![...select.options].some((o) => o.value === prior))
+          select.add(new Option(prior, prior));
+        select.value = prior;
       }
-      if (!chosen)
+      if (!chosen && !selected && !batch)
         mode =
           ["listed", "close", "issuers", "chains"].find(
             (m) => rankGaps(data.rows, m, clock(), filters()).length,
           ) || "listed";
-      $("#op-status").textContent = data.rows.length
-        ? ""
-        : "No verified pool prices available. Retry in a minute.";
+      $("#op-status").textContent = data.delayed
+        ? "Some sources are unavailable. Retrying automatically."
+        : data.warming
+          ? "Scanning eligible contracts and checking references…"
+          : data.rows.length
+            ? ""
+            : "No verified pool prices available. Retry in a minute.";
     } catch {
       $("#op-status").textContent = "Scan unavailable. Retry shortly.";
     } finally {
+      pollAt =
+        Date.now() +
+        (data?.delayed
+          ? 15000
+          : data?.warming
+            ? data.rows.length
+              ? 5000
+              : 1500
+            : 20000);
       loading = false;
       $("#op-refresh").disabled = false;
       render(true);
+      showBuys();
     }
   }
   root.addEventListener("change", () => {
+    if (data?.rows.length) chosen = true;
     clearCheck();
     render(true);
   });
@@ -379,8 +415,10 @@ export function createOpportunities(root) {
       if (visible) return;
       visible = true;
       render(true);
-      if (!data || clock() - data.at >= 60000) scan();
+      if (!data || Date.now() >= pollAt) scan();
       timer = setInterval(() => {
+        if (document.hidden) return;
+        if (Date.now() >= pollAt) scan(true);
         render();
         showCheck();
         showBuys();

@@ -58,6 +58,7 @@ export function rankGaps(
     age = 300000,
     side = "all",
     sort = "gap",
+    onOutlier = () => {},
   } = {},
 ) {
   const pools = rows.filter(
@@ -69,6 +70,11 @@ export function rankGaps(
       (!issuer || issuer === r.issuer),
   );
   const gaps = [];
+  const byId = new Map();
+  for (const row of pools) {
+    if (!byId.has(row.id)) byId.set(row.id, []);
+    byId.get(row.id).push(row);
+  }
   for (const a of pools) {
     if (mode === "listed" || mode === "close") {
       const b = a.reference;
@@ -81,9 +87,10 @@ export function rankGaps(
         (side === "premium" && gap <= 0)
       )
         continue;
-      gaps.push({ a, b, gap, mode });
+      if (Math.abs(gap) > 5 + 1e-10) onOutlier();
+      else gaps.push({ a, b, gap, mode });
     } else {
-      for (const b of pools) {
+      for (const b of byId.get(a.id)) {
         if (
           a.id !== b.id ||
           a.price >= b.price ||
@@ -100,8 +107,9 @@ export function rankGaps(
         )
           continue;
         const gap = 100 * (b.price / a.price - 1);
-        if (Number.isFinite(gap) && gap >= 0.005)
-          gaps.push({ a, b, gap, mode });
+        if (!Number.isFinite(gap) || gap < 0.005) continue;
+        if (Math.abs(gap) > 5 + 1e-10) onOutlier();
+        else gaps.push({ a, b, gap, mode });
       }
     }
   }

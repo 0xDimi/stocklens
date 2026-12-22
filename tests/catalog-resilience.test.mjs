@@ -433,3 +433,30 @@ test("consolidating an exactly corroborated native RWA preserves its issuer ISIN
   );
   assert.equal(resolved.stock.id, "US78462F1030");
 });
+
+test("incremental catalog writes match ordinary JSON across chunk and Unicode boundaries", async (t) => {
+  const { writeSnapshot, readSnapshot, catalogSchema } = await import(
+    "../server/catalog-snapshot.mjs"
+  );
+  const dir = await mkdtemp(join(tmpdir(), "stocklens-chunks-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "snapshot.json");
+  const items = Array.from({ length: 193 }, (_, i) => ({
+    i,
+    name: "Tokyo 東京 🇯🇵".repeat(90),
+    optional: undefined,
+    value: [null, i],
+  }));
+  const snapshot = {
+    schemaVersion: catalogSchema,
+    sources: {
+      provider: { value: items },
+      registry: { value: { stocks: items } },
+    },
+    catalog: { stocks: items },
+  };
+  assert.equal(await writeSnapshot(path, snapshot), null);
+  const expected = JSON.stringify(snapshot);
+  assert.equal(await readFile(path, "utf8"), expected);
+  assert.deepEqual(await readSnapshot(path), JSON.parse(expected));
+});

@@ -693,6 +693,9 @@ if (
     loadCatalog()
       .then((c) => catalogIndex(c).compress())
       .catch(() => {});
+  // Prime one batch after startup. Only visits keep discovery running.
+  if (config.production)
+    setTimeout(() => opportunities.refresh(), 3000).unref();
   server.on("error", (error) => {
     console.error(`Cannot start Stocklens: ${error.code || "listen error"}`);
     process.exitCode = 1;

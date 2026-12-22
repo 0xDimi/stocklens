@@ -460,3 +460,15 @@ test("incremental catalog writes match ordinary JSON across chunk and Unicode bo
   assert.equal(await readFile(path, "utf8"), expected);
   assert.deepEqual(await readSnapshot(path), JSON.parse(expected));
 });
+test("discovery reuses validated seed state without sharing mutable counters", async () => {
+  const { readSnapshot, readDiscoverySeed, defaultSeedPath } = await import(
+    "../server/catalog-snapshot.mjs"
+  );
+  const snapshot = await readSnapshot(defaultSeedPath, { seed: true });
+  const state = snapshot.sources.coingecko.value.discoveryState;
+  const first = await readDiscoverySeed(defaultSeedPath);
+  assert.deepEqual(first, state);
+  first.requests++;
+  assert.deepEqual(await readDiscoverySeed(defaultSeedPath), state);
+  assert.equal(await readDiscoverySeed(null), undefined);
+});

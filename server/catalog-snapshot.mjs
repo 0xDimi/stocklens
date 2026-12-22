@@ -63,6 +63,16 @@ function* chunks(snapshot) {
   }
   if (buffer) yield buffer;
 }
+// Discovery starts after the main catalog. Keep only the small, validated
+// discovery state so a fresh worker doesn't decode the entire seed twice.
+// Each caller gets its own copy because discovery mutates request accounting.
+let discoverySeed;
+export async function readDiscoverySeed(path) {
+  if (path === defaultSeedPath && discoverySeed !== undefined)
+    return JSON.parse(discoverySeed);
+  return (await readSnapshot(path, { seed: true }))?.sources?.coingecko?.value
+    ?.discoveryState;
+}
 export async function readSnapshot(path, { seed = false } = {}) {
   if (!path) return null;
   try {
@@ -77,6 +87,10 @@ export async function readSnapshot(path, { seed = false } = {}) {
       const hash = createHash("sha256");
       for (const chunk of chunks(value.snapshot)) hash.update(chunk);
       if (value.sha256 !== hash.digest("hex")) return null;
+      if (path === defaultSeedPath)
+        discoverySeed = JSON.stringify(
+          value.snapshot.sources.coingecko?.value?.discoveryState ?? null,
+        );
       return value.snapshot;
     }
     return validSnapshot(value) ? value : null;

@@ -4,7 +4,7 @@ import { observationStore } from "./observation-store.mjs";
 import { readRuntime } from "./runtime.mjs";
 import {
   defaultSeedPath,
-  readSnapshot,
+  readDiscoverySeed,
   writeSnapshot,
 } from "./catalog-snapshot.mjs";
 import {
@@ -52,9 +52,7 @@ export function createRwaDiscovery({
       try {
         saved = JSON.parse(await readFile(file, "utf8"));
       } catch {}
-      if (!saved)
-        saved = (await readSnapshot(seedPath, { seed: true }))?.sources
-          ?.coingecko?.value?.discoveryState;
+      if (!saved) saved = await readDiscoverySeed(seedPath);
       if (
         saved?.version === 1 &&
         saved.issuers &&

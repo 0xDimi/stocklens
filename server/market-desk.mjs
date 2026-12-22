@@ -93,33 +93,39 @@ export async function screenerView(
   }
   // Identity is supplied by the canonical catalog. A matching ticker never authorizes a join.
   const observations = indexMarketObservations(result?.data || []);
-  const rows = selectedStocks.map((stock) => ({
-    id: stock.id,
-    rwaId: rwaId(stock),
-    ticker: stock.ticker,
-    name: stock.name,
-    category: stock.category,
-    products: stock.products.length,
-    issuers: new Set(stock.products.map((product) => product.issuer)).size,
-    chains: new Set(
-      stock.products.flatMap((product) =>
-        product.deployments.map((deployment) => deployment.chain),
-      ),
-    ).size,
-    market: observations.get(rwaId(stock)) || null,
-  }));
+  const compact = params.get("view") === "prices";
+  const rows = compact
+    ? selectedStocks.flatMap((stock) => {
+        const id = rwaId(stock);
+        const market = observations.get(id);
+        return market
+          ? [
+              {
+                id: stock.id,
+                rwaId: id,
+                market: { ...market, sparkline: undefined },
+              },
+            ]
+          : [];
+      })
+    : selectedStocks.map((stock) => ({
+        id: stock.id,
+        rwaId: rwaId(stock),
+        ticker: stock.ticker,
+        name: stock.name,
+        category: stock.category,
+        products: stock.products.length,
+        issuers: new Set(stock.products.map((product) => product.issuer)).size,
+        chains: new Set(
+          stock.products.flatMap((product) =>
+            product.deployments.map((deployment) => deployment.chain),
+          ),
+        ).size,
+        market: observations.get(rwaId(stock)) || null,
+      }));
   const hasMore = !ids && (result?.data.length || 0) === 250 && page < 10;
   return {
-    rows:
-      params.get("view") === "prices"
-        ? rows
-            .filter((r) => r.market)
-            .map(({ id, rwaId, market }) => ({
-              id,
-              rwaId,
-              market: { ...market, sparkline: undefined },
-            }))
-        : rows,
+    rows,
     retrievedAt: result?.retrievedAt || null,
     catalogAt: catalog.fetchedAt,
     warnings,

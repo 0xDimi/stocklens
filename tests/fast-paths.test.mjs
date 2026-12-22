@@ -150,3 +150,52 @@ test("priority does not remove unsupported or slower routes", () => {
     ["B", "A", "Other"],
   );
 });
+
+test("the compact catalog refreshes when native enrichment replaces products", async (t) => {
+  const stock = { id: "test", products: [] };
+  const catalog = { stocks: [stock] };
+  const url = await serve(t, { getCatalog: async () => catalog });
+  const read = async () =>
+    (await (await fetch(url + "/api/catalog?view=index")).json()).stocks[0]
+      .products;
+  assert.deepEqual(await read(), []);
+  stock.products = [
+    {
+      issuer: "issuer",
+      symbol: "asset",
+      deployments: [{ chain: "Base", address: "contract" }],
+    },
+  ];
+  assert.equal((await read())[0].symbol, "asset");
+});
+test("indexed discovery preserves ambiguous normalized symbol matches", async () => {
+  const { discoverProducts, mergeDiscovery } = await import(
+    "../server/coingecko-identities.mjs"
+  );
+  const securities = ["a", "b"].map((id, i) => ({
+    id,
+    name: "Example Inc",
+    symbol: i ? "EX.A" : "EX-A",
+    asset_type: "stock",
+  }));
+  const products = discoverProducts(
+    securities,
+    [
+      {
+        name: "Example xStock",
+        symbol: "EXAx",
+        id: "example-xstock",
+        platforms: { ethereum: "0x" + "a".repeat(40) },
+      },
+    ],
+    new Date().toISOString(),
+  );
+  assert.deepEqual(
+    products.map((s) => s.products.length),
+    [0, 0],
+  );
+  const result = mergeDiscovery(products, [
+    { ...products[0], id: "cg:c", rwaId: "c" },
+  ]);
+  assert.equal(result.length, 3);
+});

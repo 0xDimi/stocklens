@@ -1,3 +1,4 @@
+import { setImmediate as yieldToRequests } from "node:timers/promises";
 import {
   realityCatalog,
   parseRealityCatalog,
@@ -516,8 +517,10 @@ export function createCatalogLoader(options = {}) {
   );
   const now = options.now ?? Date.now;
   let inFlight;
-  const load = async () => {
+  const load = async (initial) => {
+    if (initial) await yieldToRequests();
     const saved =
+      initial ||
       (await readSnapshot(cachePath)) ||
       (await readSnapshot(
         options.seedPath === undefined ? defaultSeedPath : options.seedPath,
@@ -587,6 +590,7 @@ export function createCatalogLoader(options = {}) {
         "The verified identity catalog is unavailable. Please try again shortly.",
       );
     const conflicts = [];
+    await yieldToRequests();
     const issuerStocks = buildCatalog(
       x.status === "fulfilled" ? x.value : [],
       o.status === "fulfilled" ? o.value : [],
@@ -597,6 +601,7 @@ export function createCatalogLoader(options = {}) {
       for (const product of stock.products)
         if (product.issuer === "ondo")
           product.sourceAt = o.retrievedAt || fetchedAt;
+    await yieldToRequests();
     let stocks =
       cg.status === "fulfilled"
         ? mergeDiscovery(
@@ -610,11 +615,13 @@ export function createCatalogLoader(options = {}) {
         : issuerStocks;
     let realityPending = [];
     if (reality.status === "fulfilled") {
+      await yieldToRequests();
       const merged = mergeIssuerCatalog(
         stocks,
         parseRealityCatalog(reality.value, reality.retrievedAt),
       );
       stocks = merged.stocks;
+      await yieldToRequests();
       realityPending = merged.pendingProducts;
       if (cg.status === "fulfilled")
         stocks = attachKnownProducts(
@@ -623,9 +630,11 @@ export function createCatalogLoader(options = {}) {
           cg.retrievedAt,
         );
     }
+    await yieldToRequests();
     if (o.status === "fulfilled")
       stocks = attachOndoCatalog(stocks, o.value, o.retrievedAt);
     stocks = applyCatalogReferences(stocks);
+    await yieldToRequests();
     stocks = retainCatalogIdentities(
       eligibleStocks(saved?.catalog?.stocks || [], now()),
       stocks,
@@ -634,7 +643,7 @@ export function createCatalogLoader(options = {}) {
     stocks = eligibleStocks(applyCatalogReferences(stocks), now());
     if (!stocks.length)
       throw new Error(
-        "Issuer catalogs did not contain verified supported securities.",
+        "Catalog unavailable. Issuer catalogs did not contain verified supported securities.",
       );
     const warnings = [];
     for (const [key, result] of [
@@ -741,6 +750,7 @@ export function createCatalogLoader(options = {}) {
         },
       ],
     };
+    await yieldToRequests();
     const persistenceWarning = await writeSnapshot(cachePath, {
       schemaVersion: catalogSchema,
       savedAt: fetchedAt,
@@ -750,9 +760,9 @@ export function createCatalogLoader(options = {}) {
     if (persistenceWarning) result.warnings.push(persistenceWarning);
     return result;
   };
-  return () => {
+  return (initial) => {
     if (!inFlight)
-      inFlight = load().finally(() => {
+      inFlight = load(initial).finally(() => {
         inFlight = null;
       });
     return inFlight;
@@ -767,7 +777,8 @@ export function createCachedCatalogLoader(options = {}) {
     options.cacheDir ?? readRuntime().cacheDir,
     "canonical-catalog-v1.json",
   );
-  let latest,
+  let initialSnapshot,
+    latest,
     initialization,
     inFlight,
     nextRefreshAt = 0;
@@ -790,6 +801,7 @@ export function createCachedCatalogLoader(options = {}) {
         continue;
       const catalog = eligibleCatalog(saved.catalog, now());
       if (!catalog) continue;
+      initialSnapshot = saved;
       const stocks = applyCatalogReferences(catalog.stocks);
       latest = {
         ...catalog,
@@ -820,7 +832,9 @@ export function createCachedCatalogLoader(options = {}) {
     if (inFlight || now() < nextRefreshAt) return;
     nextRefreshAt = now() + 600_000;
     if (latest) latest = { ...latest, refreshing: true };
-    inFlight = refresh()
+    const initial = initialSnapshot;
+    initialSnapshot = null;
+    inFlight = refresh(initial)
       .then((value) => {
         const retained = value.sources.some((source) => source.stale);
         latest = {
@@ -867,16 +881,20 @@ export function createCachedCatalogLoader(options = {}) {
   };
 }
 const defaultCatalogLoader = createCachedCatalogLoader();
+const normalized = new WeakMap();
 export async function loadCatalog() {
   const catalog = await defaultCatalogLoader();
-  return {
-    ...catalog,
-    stocks: catalog.stocks.map((stock) =>
-      /\(pre[- ]ipo\)\s*$/i.test(stock.name) && stock.id.startsWith("cg:")
-        ? { ...stock, category: "Pre-IPO" }
-        : stock,
-    ),
-  };
+  if (!normalized.has(catalog)) {
+    normalized.set(catalog, {
+      ...catalog,
+      stocks: catalog.stocks.map((stock) =>
+        /\(pre[- ]ipo\)\s*$/i.test(stock.name) && stock.id.startsWith("cg:")
+          ? { ...stock, category: "Pre-IPO" }
+          : stock,
+      ),
+    });
+  }
+  return normalized.get(catalog);
 }
 
 export async function resolveStock(

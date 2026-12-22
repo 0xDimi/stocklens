@@ -126,6 +126,16 @@ function product(coin, issuer, at, mapping) {
     deployments: deployments(coin.platforms),
   };
 }
+// Keep collision buckets. Only the existing identity checks can authorize a match.
+function bySymbol(items, key) {
+  const buckets = new Map();
+  for (const item of items) {
+    const symbol = key(item);
+    if (!buckets.has(symbol)) buckets.set(symbol, []);
+    buckets.get(symbol).push(item);
+  }
+  return buckets;
+}
 export function discoverProducts(rwas, coins, at) {
   if (!Array.isArray(rwas) || !Array.isArray(coins))
     throw new Error("Unexpected CoinGecko catalog response.");
@@ -146,6 +156,7 @@ export function discoverProducts(rwas, coins, at) {
       sourceAt: at,
       products: [],
     }));
+  const symbols = new Map();
   for (const coin of coins) {
     if (
       !coin?.id ||
@@ -158,11 +169,15 @@ export function discoverProducts(rwas, coins, at) {
     if (!family) continue;
     const [issuer, pattern, suffix, tokenSymbol] = family;
     const stem = coin.id.replace(suffix, "");
-    const matches = securities.filter(
-      (s) =>
-        (stem === s.rwaId ||
-          cleanName(coin.name.replace(pattern, "")) === cleanName(s.name)) &&
-        symbolKey(coin.symbol) === tokenSymbol(symbolKey(s.ticker)),
+    if (!symbols.has(family))
+      symbols.set(
+        family,
+        bySymbol(securities, (s) => tokenSymbol(symbolKey(s.ticker))),
+      );
+    const candidates = symbols.get(family).get(symbolKey(coin.symbol)) || [];
+    const name = cleanName(coin.name.replace(pattern, ""));
+    const matches = candidates.filter(
+      (s) => stem === s.rwaId || name === cleanName(s.name),
     );
     if (matches.length !== 1) continue;
     const p = product(
@@ -177,31 +192,35 @@ export function discoverProducts(rwas, coins, at) {
 }
 export function mergeDiscovery(existing, discovered) {
   const output = structuredClone(existing);
+  const buckets = bySymbol(output, (s) => symbolKey(s.ticker));
   for (const item of discovered) {
-    const matches = output.filter(
+    const ticker = symbolKey(item.ticker);
+    if (!buckets.has(ticker)) buckets.set(ticker, []);
+    const candidates = buckets.get(ticker);
+    const matches = candidates.filter(
       (s) =>
-        symbolKey(s.ticker) === symbolKey(item.ticker) &&
-        ((s.rwaId && s.rwaId === item.rwaId) ||
-          cleanName(s.name) === cleanName(item.name) ||
-          s.products.some((p) =>
-            item.products.some(
-              (q) =>
-                p.issuer === q.issuer &&
-                p.deployments.some((d) =>
-                  q.deployments.some(
-                    (e) =>
-                      d.chain === e.chain &&
-                      (d.chain === "Solana"
-                        ? d.address === e.address
-                        : d.address.toLowerCase() === e.address.toLowerCase()),
-                  ),
+        (s.rwaId && s.rwaId === item.rwaId) ||
+        cleanName(s.name) === cleanName(item.name) ||
+        s.products.some((p) =>
+          item.products.some(
+            (q) =>
+              p.issuer === q.issuer &&
+              p.deployments.some((d) =>
+                q.deployments.some(
+                  (e) =>
+                    d.chain === e.chain &&
+                    (d.chain === "Solana"
+                      ? d.address === e.address
+                      : d.address.toLowerCase() === e.address.toLowerCase()),
                 ),
-            ),
-          )),
+              ),
+          ),
+        ),
     );
     const target = matches.length === 1 ? matches[0] : null;
     if (!target) {
       output.push(item);
+      candidates.push(item);
       continue;
     }
     target.rwaId = item.rwaId || target.rwaId;

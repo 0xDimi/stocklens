@@ -131,6 +131,59 @@ function deadline(work, ms) {
     }),
   ]).finally(() => clearTimeout(timer));
 }
+// Native enrichment replaces a stock's products array. Invalidate the wire
+// representation on either a new catalog or a changed set of products.
+class CatalogPayload {
+  constructor(index, stocks) {
+    this.body = JSON.stringify(index);
+    this.products = stocks.map((s) => s.products);
+  }
+  compress() {
+    this.gzip ??= new Promise((resolve) =>
+      gzip(this.body, { level: 7 }, (error, compressed) =>
+        resolve(error ? null : compressed),
+      ),
+    );
+    return this.gzip;
+  }
+}
+const indexes = new WeakMap();
+function catalogIndex(catalog) {
+  const cached = indexes.get(catalog);
+  if (
+    cached &&
+    cached.products.length === catalog.stocks.length &&
+    catalog.stocks.every((s, i) => s.products === cached.products[i])
+  )
+    return cached;
+  const { pendingProducts, ...index } = catalog;
+  index.stocks = catalog.stocks.map(
+    ({ id, rwaId, ticker, name, category, sourceAt, products }) => ({
+      id,
+      rwaId,
+      ticker,
+      name,
+      category,
+      sourceAt,
+      products: products.map(
+        ({ issuer, issuerName, symbol, wrapped, coinId, deployments }) => ({
+          issuer,
+          issuerName,
+          symbol,
+          wrapped,
+          coinId,
+          deployments: deployments.map(({ chain }) => ({
+            chain,
+          })),
+        }),
+      ),
+    }),
+  );
+
+  const value = new CatalogPayload(index, catalog.stocks);
+  indexes.set(catalog, value);
+  return value;
+}
 export function createApp({
   getCatalog = loadCatalog,
   compare = compareStock,
@@ -207,8 +260,10 @@ export function createApp({
         type = "application/json; charset=utf-8",
         extra = {},
       ) => {
-        const body =
-          typeof data === "string" || Buffer.isBuffer(data)
+        const wire = data instanceof CatalogPayload ? data : null;
+        const body = wire
+          ? wire.body
+          : typeof data === "string" || Buffer.isBuffer(data)
             ? data
             : JSON.stringify(data);
         const headers = {
@@ -245,6 +300,12 @@ export function createApp({
           Buffer.byteLength(body) >= 65536 &&
           /^(application\/json|text\/)/.test(type)
         ) {
+          if (wire) {
+            wire
+              .compress()
+              .then((bytes) => finish(bytes || body, Boolean(bytes)));
+            return;
+          }
           gzip(body, { level: 3 }, (error, compressed) =>
             finish(error ? body : compressed, !error),
           );
@@ -329,45 +390,7 @@ export function createApp({
               const catalog = await deadline(getCatalog, 35000);
               observedCatalog = new Set(catalog.stocks.map((s) => s.id));
               if (url.searchParams.get("view") === "index") {
-                const { pendingProducts, ...index } = catalog;
-                index.stocks = catalog.stocks.map(
-                  ({
-                    id,
-                    rwaId,
-                    ticker,
-                    name,
-                    category,
-                    sourceAt,
-                    products,
-                  }) => ({
-                    id,
-                    rwaId,
-                    ticker,
-                    name,
-                    category,
-                    sourceAt,
-                    products: products.map(
-                      ({
-                        issuer,
-                        issuerName,
-                        symbol,
-                        wrapped,
-                        coinId,
-                        deployments,
-                      }) => ({
-                        issuer,
-                        issuerName,
-                        symbol,
-                        wrapped,
-                        coinId,
-                        deployments: deployments.map(({ chain }) => ({
-                          chain,
-                        })),
-                      }),
-                    ),
-                  }),
-                );
-                send(200, index);
+                send(200, catalogIndex(catalog));
               } else if (url.searchParams.get("view") === "pending")
                 send(200, { pendingProducts: catalog.pendingProducts || [] });
               else if (url.searchParams.get("view") === "asset") {
@@ -654,6 +677,11 @@ if (
 ) {
   const config = readRuntime();
   const server = createApp({ runtime: config });
+  // Start loading the checksummed snapshot before traffic arrives.
+  if (config.production)
+    loadCatalog()
+      .then((c) => catalogIndex(c).compress())
+      .catch(() => {});
   server.on("error", (error) => {
     console.error(`Cannot start Stocklens: ${error.code || "listen error"}`);
     process.exitCode = 1;

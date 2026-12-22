@@ -5,7 +5,16 @@ import { stockLogo, issuerLogo, chainLogo } from "./brands.mjs";
 // The entry is deliberately separate from stock links shared by existing users.
 export function routePage(params) {
   const page = params.get("page");
-  if (["comparison", "markets", "stock", "compare", "issuers"].includes(page))
+  if (
+    [
+      "comparison",
+      "markets",
+      "stock",
+      "compare",
+      "issuers",
+      "opportunities",
+    ].includes(page)
+  )
     return page;
   return ["stock", "ticker", "view"].some((key) => params.get(key))
     ? "comparison"

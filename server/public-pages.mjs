@@ -22,7 +22,12 @@ export function sitemap(stocks, origin) {
   const tickerCounts = new Map();
   for (const { ticker } of stocks)
     tickerCounts.set(ticker, (tickerCounts.get(ticker) || 0) + 1);
-  const paths = ["/", "/?page=markets", "/?page=issuers"];
+  const paths = [
+    "/",
+    "/?page=markets",
+    "/?page=issuers",
+    "/?page=opportunities",
+  ];
   for (const stock of stocks) {
     if (!stock.products.length || stock.category === "Pre-IPO") continue;
     paths.push(
@@ -64,7 +69,12 @@ export function publicPage(url, stocks, origin) {
   let description =
     "Compare tokenized stocks and ETFs by issuer, network, terms and share-equivalent buy quotes.";
   let path = "/";
-  if (issuer && issuerIds(stocks).has(issuer)) {
+  if (page === "opportunities" && !route) {
+    title = "Tokenized stock opportunities — Stocklens";
+    description =
+      "Compare observed share-equivalent prices across pools, issuers and networks. Check indicative buy quotes for your order size.";
+    path = "/?page=opportunities";
+  } else if (issuer && issuerIds(stocks).has(issuer)) {
     const name = Object.hasOwn(issuers, issuer) ? issuers[issuer].name : issuer;
     title = name + " tokenized stocks — Stocklens";
     description =

@@ -1,3 +1,4 @@
+import { createOpportunities } from "./opportunities.mjs";
 import { mergeMarketDetails } from "./market-model.mjs";
 import { readQuoteStream, readMarketDetails } from "./market-stream.mjs";
 import { findStocks, validBudget, assetById } from "./model.mjs";
@@ -93,6 +94,12 @@ try {
 if (validBudget(params.get("amount")))
   $("#budget").value = params.get("amount");
 function updateUrl(mode = "replace") {
+  if (page === "opportunities") {
+    const url = "/?page=opportunities";
+    if (location.pathname + location.search !== url)
+      history[mode === "push" ? "pushState" : "replaceState"](null, "", url);
+    return;
+  }
   if (page === "issuers") {
     const url = issuerLink(issuerSelection);
     if (location.pathname + location.search !== url)
@@ -1015,6 +1022,7 @@ function setPage(next, write = true) {
     "stock",
     "compare",
     "issuers",
+    "opportunities",
   ].includes(next)
     ? next
     : "comparison";
@@ -1025,6 +1033,9 @@ function setPage(next, write = true) {
   $("#markets-page").hidden = page !== "markets";
   $("#stock-page").hidden = page !== "stock";
   $("#asset-comparison-page").hidden = page !== "compare";
+  $("#opportunities-page").hidden = page !== "opportunities";
+  if (page === "opportunities") opportunitiesPage.show();
+  else opportunitiesPage.hide();
   $("#issuers-page").hidden = page !== "issuers";
   if (page !== "issuers") issuersPage?.hide();
   if (page !== "comparison" && previous === "comparison") {
@@ -1041,6 +1052,7 @@ function setPage(next, write = true) {
     stock: "stock-page",
     compare: "asset-comparison-page",
     issuers: "issuers-page",
+    opportunities: "opportunities-page",
   }[page];
   $(".skip-link").href = "#" + target;
   $(".skip-link").textContent = {
@@ -1050,37 +1062,42 @@ function setPage(next, write = true) {
     stock: "Skip to stock overview",
     compare: "Skip to stock comparison",
     issuers: "Skip to issuers",
+    opportunities: "Skip to opportunities",
   }[page];
   $("#share").textContent =
     page === "issuers" ? "Copy issuer link ↗" : "Copy comparison link ↗";
   document.querySelectorAll("[data-page]").forEach((link) => {
     if (
       link.dataset.page ===
-      (page === "discover"
-        ? "discover"
-        : page === "comparison"
-          ? "comparison"
-          : page === "issuers"
-            ? "issuers"
-            : "markets")
+      (page === "opportunities"
+        ? "opportunities"
+        : page === "discover"
+          ? "discover"
+          : page === "comparison"
+            ? "comparison"
+            : page === "issuers"
+              ? "issuers"
+              : "markets")
     )
       link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
   document.title =
-    page === "stock"
-      ? `${selected?.ticker || "Stock"} overview — Stocklens`
-      : page === "compare"
-        ? "Compare stocks — Stocklens"
-        : page === "issuers"
-          ? issuerSelection
-            ? `${provider({ issuer: issuerSelection }).name} — Stocklens`
-            : "Issuers — Stocklens"
-          : page === "markets"
-            ? "Markets — Stocklens"
-            : page === "comparison"
-              ? `${selected?.ticker ? "Compare " + selected.ticker : "Compare stocks"} — Stocklens`
-              : "Stocklens — Compare tokenized stocks";
+    page === "opportunities"
+      ? "Opportunities — Stocklens"
+      : page === "stock"
+        ? `${selected?.ticker || "Stock"} overview — Stocklens`
+        : page === "compare"
+          ? "Compare stocks — Stocklens"
+          : page === "issuers"
+            ? issuerSelection
+              ? `${provider({ issuer: issuerSelection }).name} — Stocklens`
+              : "Issuers — Stocklens"
+            : page === "markets"
+              ? "Markets — Stocklens"
+              : page === "comparison"
+                ? `${selected?.ticker ? "Compare " + selected.ticker : "Compare stocks"} — Stocklens`
+                : "Stocklens — Compare tokenized stocks";
   if (page === "markets") {
     marketsPage?.show();
     if (desk?.marketState().screenNext) desk.refreshMarkets(true);
@@ -1219,6 +1236,10 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     if (link.dataset.page === "issuers") issuerSelection = "";
     setPage(link.dataset.page);
+    if (page === "opportunities") {
+      scrollTo(0, 0);
+      $("#opportunities-page").focus({ preventScroll: true });
+    }
     if (page === "discover" || page === "issuers") {
       scrollTo({ top: 0, behavior: "instant" });
       $(page === "discover" ? "#discover-page" : "#issuers-page").focus({
@@ -1253,6 +1274,7 @@ $("#include-wrappers").addEventListener("change", () => {
   updateUrl();
   if (snapshot) renderResults();
 });
+const opportunitiesPage = createOpportunities($("#opportunities-page"));
 marketsPage = createMarketsPage({
   getState: () => ({ stocks, chains, saved }),
   getMarkets: () => desk.getMarkets(),

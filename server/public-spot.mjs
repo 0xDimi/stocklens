@@ -196,6 +196,7 @@ export async function getSpotObservations(
         price,
         sharesPerToken: units.sharesPerToken,
         conversionVerified: true,
+        conversionValidUntil: units.conversionValidUntil,
         conversionSource: units.conversionSource,
         currency: "USD",
         basis:

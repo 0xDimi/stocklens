@@ -27,6 +27,7 @@ import {
   siteOrigin,
   sitemap,
 } from "./server/public-pages.mjs";
+import { opportunities } from "./server/opportunities.mjs";
 import { buyDepth } from "./server/buy-depth.mjs";
 import { compareStock, validateComparison } from "./server/quotes.mjs";
 import { readRuntime, clientIdentity } from "./server/runtime.mjs";
@@ -38,6 +39,9 @@ const files = new Map([
   ["/favicon.ico", ["assets/favicon.ico", "image/x-icon"]],
   ...[
     "app.mjs",
+    "opportunities.mjs",
+    "opportunities.css",
+    "opportunity-model.mjs",
     "page-routes.mjs",
     "theme.mjs",
     "theme.css",
@@ -384,6 +388,13 @@ export function createApp({
                 recordUsage(event, value);
               if (event === "venue-opened") recordUsage(event, "quote");
               send(204, "");
+              return;
+            }
+            if (url.pathname === "/api/opportunities") {
+              send(
+                200,
+                await deadline(() => opportunities(url.searchParams), 18000),
+              );
               return;
             }
             if (url.pathname === "/api/catalog") {

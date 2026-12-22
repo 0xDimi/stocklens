@@ -1,0 +1,338 @@
+#opportunities-page {
+  max-width: 1440px;
+  margin: auto;
+  padding: 42px 4% 72px;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+.op-heading,
+.op-meta,
+.op-tabs,
+.op-links,
+.op-asset {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.op-heading,
+.op-meta {
+  justify-content: space-between;
+}
+.op-heading h1 {
+  font-size: clamp(30px, 3vw, 42px);
+  letter-spacing: -0.045em;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+#opportunities-page p,
+.op-meta,
+#opportunities-page small,
+.op-notes,
+.op-detail {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.op-heading p {
+  margin: 0;
+  font-size: 15px;
+}
+#opportunities-page button,
+#opportunities-page select {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+#opportunities-page button:hover,
+#opportunities-page select:hover {
+  border-color: var(--accent);
+}
+#opportunities-page button:disabled {
+  opacity: 0.55;
+}
+#opportunities-page #op-refresh {
+  white-space: nowrap;
+  background: var(--action-bg);
+  color: var(--action-ink);
+  font-size: 14px;
+}
+.op-tabs {
+  margin-top: 24px;
+  border-bottom: 1px solid var(--line);
+  gap: 30px;
+}
+#opportunities-page .op-tabs button {
+  font-size: 15px;
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  border-radius: 0;
+  padding: 16px 0;
+}
+#opportunities-page .op-tabs button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.op-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+  gap: 12px;
+  padding: 22px 0;
+}
+.op-filters label {
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 0;
+}
+#opportunities-page select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 9px 5px;
+}
+.op-meta {
+  font-size: 13px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#op-count {
+  font-weight: 600;
+  color: var(--ink);
+}
+#op-basis,
+#op-status,
+.op-notes,
+.op-detail {
+  font-size: 13px;
+}
+#op-basis {
+  margin: 6px 0 18px;
+}
+#op-status:not(:empty),
+.op-empty {
+  background: var(--surface);
+  padding: 20px;
+  border-radius: 8px;
+}
+#op-results {
+  overflow: auto;
+}
+#op-results table {
+  width: 100%;
+  font-size: 14px;
+  border-collapse: collapse;
+  min-width: 0;
+  text-align: left;
+}
+#op-results :is(th, td) {
+  padding: 15px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+#op-results th {
+  background: var(--surface-subtle);
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.op-row:hover {
+  background: var(--surface);
+}
+#op-results small {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+  font-weight: 400;
+}
+.op-gap {
+  font-size: 17px;
+  font-weight: 600;
+}
+.op-gap.below {
+  color: var(--green);
+}
+.op-gap.above {
+  color: var(--red);
+}
+.op-asset {
+  font-weight: 600;
+  gap: 9px;
+  color: var(--ink);
+  text-decoration: none;
+}
+#op-results button {
+  color: var(--accent);
+  font-size: 13px;
+  padding: 9px 12px;
+}
+.op-notes {
+  margin-top: 23px;
+  max-width: 900px;
+}
+.op-notes summary {
+  cursor: pointer;
+  color: var(--ink);
+}
+.op-detail {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  white-space: normal;
+  padding: 14px;
+  background: var(--surface-subtle);
+  border-radius: 8px;
+  line-height: 1.8;
+}
+.op-detail a {
+  color: var(--accent);
+}
+.op-detail b,
+.op-detail strong {
+  color: var(--ink);
+}
+.op-detail code {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  margin-bottom: 8px;
+}
+.op-links {
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+@media (max-width: 1100px) {
+  .header > .page-nav {
+    gap: 14px;
+  }
+  .op-filters {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  #opportunities-page {
+    padding: 24px 16px;
+  }
+  .op-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .op-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 12px;
+  }
+  #opportunities-page .op-tabs button {
+    font-size: 13px;
+    padding: 11px 0;
+  }
+  .op-filters {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+  }
+  #op-results thead {
+    display: none;
+  }
+  #op-results table,
+  #op-results tbody,
+  #op-results tr:not(.op-row),
+  #op-results td {
+    display: block;
+  }
+  #op-results .op-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    border-top: 1px solid var(--line);
+    padding: 16px 0;
+  }
+  #op-results td {
+    border: none;
+    padding: 0;
+    white-space: normal;
+  }
+  #op-results td[data-field]::before {
+    content: attr(data-field);
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  #op-results .op-gap {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+  .op-row td:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  .op-row td:nth-child(2) small {
+    display: inline !important;
+    margin-left: 8px;
+  }
+  .op-detail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+@media (max-width: 650px) {
+  .header > .page-nav {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .header .page-nav a {
+    font-size: clamp(10px, 3.15vw, 13px);
+  }
+}
+#opportunities-page #op-batch {
+  margin: 0 0 12px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+#op-buys {
+  background: var(--surface);
+  padding: 16px 18px;
+  font-size: 14px;
+  border: 1px solid var(--selection-border);
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+#op-buys span,
+#op-buys small {
+  color: var(--muted);
+  font-size: 13px;
+}
+#op-buys > span,
+#op-buys small {
+  display: block;
+  margin: 6px 0;
+}
+#op-buys a {
+  color: var(--accent);
+}
+#op-buys > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+@media (min-width: 901px) and (max-width: 1120px) {
+  #op-results :is(th, td) {
+    padding: 12px 5px;
+    font-size: 13px;
+  }
+  #op-results small {
+    white-space: normal;
+  }
+  #op-results button {
+    padding: 9px 5px;
+  }
+}

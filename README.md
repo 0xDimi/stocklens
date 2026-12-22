@@ -23,6 +23,14 @@ The **Markets** page puts tokenized stocks and ETFs in one searchable view. Brow
 
 Open a stock for its price history, issuers, networks and contracts. Select up to five stocks for a side-by-side market comparison, or compare token versions of the same stock. Save assets to your watchlist and filter by issuer or network.
 
+## Opportunities
+
+[Opportunities](https://stocklens-osft.onrender.com/?page=opportunities) ranks share-equivalent pool prices for a fixed panel of 12 stocks and ETFs. Compare a pool with a synchronized Nasdaq price, the last close, another issuer or another network. The page lists its coverage and missing references. The default liquidity floor is $10,000 per pool.
+
+Check a row for an indicative buy at 100, 1,000, 5,000 or 10,000 USDC. In the live reference view you can check up to three rows in the selected order. The buy ranking excludes expired quotes, unverified conversions, reported price impact above 5% and absolute gaps above 5%. An observed price gap does not establish a profitable trade. Gas, approvals, bridging, access restrictions and resale proceeds are outside the calculation.
+
+The server shares each on-demand scan for a minute and limits checks to two concurrent routes and 30 starts per minute. Run `npm run integration:opportunities` against the local server to check coverage and all four order sizes with real providers.
+
 ## Explore issuers
 
 The **[Issuers](https://stocklens-osft.onrender.com/?page=issuers)** page compares reported token market caps, market share, trading volume and asset coverage. Open an issuer for its mapped securities, networks and product terms, then continue straight into Compare.

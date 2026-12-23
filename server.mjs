@@ -27,6 +27,7 @@ import {
   siteOrigin,
   sitemap,
 } from "./server/public-pages.mjs";
+import { gold } from "./server/gold.mjs";
 import { opportunities } from "./server/opportunities.mjs";
 import { buyDepth } from "./server/buy-depth.mjs";
 import { compareStock, validateComparison } from "./server/quotes.mjs";
@@ -39,6 +40,9 @@ const files = new Map([
   ["/favicon.ico", ["assets/favicon.ico", "image/x-icon"]],
   ...[
     "app.mjs",
+    "gold.mjs",
+    "gold-model.mjs",
+    "gold.css",
     "opportunities.mjs",
     "opportunities.css",
     "opportunity-model.mjs",
@@ -102,10 +106,26 @@ const opportunityPreloads = [
     .filter(
       (name) =>
         name.endsWith(".mjs") &&
+        !name.startsWith("/src/gold") &&
         !["/src/theme.mjs", "/src/app.mjs"].includes(name),
     )
     .map((name) => `<link rel="modulepreload" href="${name}" />`),
 ].join("\n    ");
+const goldPreloads = [
+  '<link rel="preload" href="/api/gold" as="fetch" crossorigin="anonymous" />',
+  '<link rel="stylesheet" href="/src/gold.css" id="gold-style" />',
+  '<link rel="modulepreload" href="/src/gold.mjs" />',
+  '<link rel="modulepreload" href="/src/gold-model.mjs" />',
+].join("\n    ");
+function pageHints(url) {
+  if (url.pathname !== "/") return "";
+  const page = url.searchParams.get("page"),
+    asset = url.searchParams.get("asset");
+  if (page === "gold") return goldPreloads;
+  if (page !== "opportunities") return "";
+  if (asset === "gold") return goldPreloads;
+  return opportunityPreloads + (asset === "all" ? goldPreloads : "");
+}
 function versionAsset(body, type) {
   if (type.startsWith("text/html"))
     return body
@@ -402,6 +422,10 @@ export function createApp({
               send(204, "");
               return;
             }
+            if (url.pathname === "/api/gold") {
+              send(200, await deadline(() => gold(url.searchParams), 12500));
+              return;
+            }
             if (url.pathname === "/api/opportunities") {
               send(
                 200,
@@ -666,10 +690,7 @@ export function createApp({
             200,
             versionAsset(
               addPageMetadata(
-                url.pathname === "/" &&
-                  url.searchParams.get("page") === "opportunities"
-                  ? html.replace("</head>", opportunityPreloads + "\n  </head>")
-                  : html,
+                html.replace("</head>", pageHints(url) + "\n  </head>"),
                 page,
               ),
               "text/html",

@@ -13,6 +13,7 @@ export function routePage(params) {
       "compare",
       "issuers",
       "opportunities",
+      "gold",
     ].includes(page)
   )
     return page;

@@ -37,6 +37,7 @@
         <a href="/" data-page="discover" aria-current="page">Home</a
         ><a href="/?page=comparison" data-page="comparison">Compare</a
         ><a href="/?page=markets" data-page="markets">Markets</a
+        ><a href="/?page=gold" data-page="gold">Gold</a
         ><a href="/?page=opportunities" data-page="opportunities">Opportunities</a
         ><a href="/?page=issuers" data-page="issuers">Issuers</a>
       </nav>
@@ -187,7 +188,16 @@
         <small id="discover-date">CoinGecko · issuer registries</small>
       </footer>
     </main>
-    <main id="opportunities-page" tabindex="-1" hidden></main>
+    <main id="gold-page" tabindex="-1" hidden></main>
+    <main id="opportunities-page" tabindex="-1" hidden>
+      <nav id="op-scope" aria-label="Opportunity assets">
+        <button data-scope="stocks">Stocks &amp; ETFs</button>
+        <button data-scope="gold">Gold</button>
+        <button data-scope="all">All assets</button>
+      </nav>
+      <section id="op-stock"></section>
+      <section id="op-gold" hidden></section>
+    </main>
     <main id="issuers-page" class="issuer-page" tabindex="-1" hidden>
       <!-- THESIS: An open issuer landscape, with one honest market-share denominator.
            OWN-WORLD: Forest/mint, real marks, direct data and no framed dashboard cards.

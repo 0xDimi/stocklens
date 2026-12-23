@@ -631,7 +631,7 @@ export function createTerminal({
       loadHistory($("#chart-pool").value);
   }, 180000);
   setInterval(() => {
-    if (!document.hidden) screener();
+    if (!document.hidden && !getState().goldOnly) screener();
   }, 600000);
   return {
     universe,

@@ -1,0 +1,249 @@
+#gold-page {
+  max-width: 1440px;
+  margin: auto;
+  padding: 42px 4% 72px;
+  outline: none;
+}
+.gold-desk {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.gold-desk :is(p, small, label, th),
+#au-status,
+#au-summary span {
+  color: var(--muted);
+}
+.gold-desk small {
+  display: block;
+  font-size: 12px;
+}
+.gold-desk a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+:is(#gold-page, #op-gold) .gold-desk :is(button, select) {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  min-width: 0;
+}
+:is(#gold-page, #op-gold) .gold-desk :is(button, select):hover {
+  border-color: var(--accent);
+}
+.gold-desk button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+:is(#gold-page, #op-gold) #au-run {
+  background: var(--action-bg);
+  color: var(--action-ink);
+  font-weight: 600;
+}
+#au-summary,
+.au-terms {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin: 24px 0 12px;
+}
+#au-summary div,
+.au-terms article,
+#au-buys {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  min-width: 0;
+}
+#au-summary b {
+  display: block;
+  font-size: clamp(22px, 2vw, 30px);
+  letter-spacing: -0.03em;
+  font-weight: 600;
+}
+#au-summary div:first-child b {
+  color: var(--warning);
+}
+#au-summary b small {
+  display: inline;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+#au-status {
+  min-height: 22px;
+}
+#au-tabs,
+#au-tools,
+.au-links,
+#au-buys header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#au-tabs {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+#au-tabs a,
+#au-run {
+  margin-left: auto;
+}
+#au-tabs button[aria-pressed="true"] {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: var(--warning);
+}
+#au-tools {
+  align-items: end;
+  margin: 18px 0;
+}
+#au-tools label {
+  font-size: 13px;
+}
+#au-tools select {
+  display: block;
+  margin-top: 5px;
+  width: 100%;
+  font-size: 14px;
+}
+#au-buys header {
+  justify-content: space-between;
+}
+#au-buys h2,
+.au-terms h3 {
+  margin: 0;
+  font-size: 19px;
+}
+.gold-desk table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.gold-desk :is(th, td) {
+  text-align: right;
+  padding: 13px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.gold-desk th {
+  font-weight: 500;
+  background: var(--surface-subtle);
+}
+.gold-desk :is(th, td):first-child {
+  text-align: left;
+}
+.gold-desk tbody tr:hover {
+  background: var(--surface-subtle);
+}
+.au-plus {
+  color: var(--green);
+}
+.au-minus {
+  color: var(--red);
+}
+.au-terms {
+  grid-template-columns: repeat(2, 1fr);
+}
+.au-terms h4 {
+  margin: 18px 0 4px;
+}
+.au-terms p {
+  margin: 4px 0 14px;
+}
+.gold-desk details {
+  border-top: 1px solid var(--line);
+  padding: 16px 0 0;
+  margin-top: 24px;
+}
+.gold-desk summary {
+  cursor: pointer;
+}
+.gold-desk code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .gold-desk :is(table, tbody) {
+    display: block;
+  }
+  .gold-desk thead {
+    display: none;
+  }
+  .gold-desk tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: 12px;
+  }
+  .gold-desk tr {
+    display: block;
+    background: var(--surface);
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    padding: 12px;
+  }
+  .gold-desk td {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    border: 0;
+    padding: 5px;
+  }
+  .gold-desk td small {
+    grid-column: 2;
+  }
+  .gold-desk td:before {
+    content: attr(data-label);
+    color: var(--muted);
+    text-align: left;
+  }
+  .gold-desk td:first-child {
+    text-align: right;
+    border-bottom: 1px solid var(--line);
+  }
+}
+@media (max-width: 900px) {
+  #gold-page {
+    padding: 24px 16px 72px;
+  }
+}
+@media (max-width: 680px) {
+  .gold-desk .op-heading {
+    flex-wrap: wrap;
+  }
+  #au-summary {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  #au-summary div {
+    padding: 12px;
+  }
+  #au-summary div:first-child {
+    grid-column: span 2;
+  }
+  #au-tabs a {
+    margin: 0;
+  }
+  #au-tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  #au-tools label {
+    min-width: 0;
+  }
+  #au-run {
+    grid-column: span 2;
+    width: 100%;
+  }
+  .au-terms {
+    grid-template-columns: 1fr;
+  }
+  #au-buys {
+    padding: 10px;
+  }
+}

@@ -68,7 +68,12 @@ const rank = (a, b) =>
 // priceUsd belongs to the pair's base token. Quote-token matches and symbol
 // matches cannot authorize a join. DEX Screener does not disclose trade times:
 // at is explicitly the retrieval time of a pool-price snapshot.
-export function parseSpotPairs(data, candidates, retrievedAt) {
+export function parseSpotPairs(
+  data,
+  candidates,
+  retrievedAt,
+  includeActivity = false,
+) {
   if (!Array.isArray(data))
     throw new Error("Unexpected DEX Screener response.");
   const at = Date.parse(retrievedAt);
@@ -103,6 +108,14 @@ export function parseSpotPairs(data, candidates, retrievedAt) {
         issuer: product.issuer,
         chain: deployment.chain,
         address: deployment.address,
+        ...(includeActivity
+          ? {
+              volume: positive(pair.volume.h24),
+              change: Number.isFinite(pair.priceChange?.h24)
+                ? pair.priceChange.h24
+                : null,
+            }
+          : {}),
         venue: pair.dexId || null,
         pairAddress: pair.pairAddress,
         source: `https://dexscreener.com/${pair.chainId}/${encodeURIComponent(pair.pairAddress)}`,
@@ -341,4 +354,17 @@ export async function getSpotObservations(
     }
   }
   return output;
+}
+
+// Share the paced DEX client, without adding gold to the stock catalog.
+export async function readContractPools(chain, addresses) {
+  const network = discoveryNetworks[chain];
+  if (
+    !network ||
+    !addresses.length ||
+    addresses.length > 30 ||
+    !addresses.every((a) => validAddress(chain, a))
+  )
+    throw Error("Invalid pool batch");
+  return read("/tokens/v1/" + network + "/" + addresses.join(","), 60000);
 }

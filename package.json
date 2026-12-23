@@ -1,6 +1,6 @@
 {
   "name": "stocklens",
-  "version": "0.16.3",
+  "version": "0.17.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,6 +9,7 @@
     "integration": "node scripts/integration.mjs",
     "integration:terminal": "node scripts/terminal-integration.mjs",
     "integration:access": "node scripts/public-access.mjs",
+    "integration:gold": "node scripts/gold-integration.mjs",
     "integration:opportunities": "node scripts/opportunities-integration.mjs",
     "integration:markets": "node scripts/market-feed-integration.mjs",
     "integration:metrics": "node scripts/repair-integration.mjs",

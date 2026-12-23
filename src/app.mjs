@@ -54,6 +54,54 @@ const $ = (selector) => document.querySelector(selector);
 const params = pageParams(location);
 const comparisonStore = comparisonStorage();
 let page = routePage(params);
+const scopeOf = (query) =>
+  ["all", "gold"].includes(query.get("asset")) ? query.get("asset") : "stocks";
+let scope = scopeOf(params),
+  goldDesk,
+  goldLoading;
+let deferredScreener = false;
+const goldOnly = () =>
+  page === "gold" || (page === "opportunities" && scope === "gold");
+function showGold() {
+  const active =
+    page === "gold" || (page === "opportunities" && scope !== "stocks");
+  $("#gold-page").hidden = page !== "gold";
+  $("#op-gold").hidden = page !== "opportunities" || scope === "stocks";
+  if (!active) {
+    goldDesk?.hide();
+    return;
+  }
+  const host = $(page === "gold" ? "#gold-page" : "#op-gold");
+  if (goldDesk) {
+    goldDesk.show(host, page === "opportunities");
+    return;
+  }
+  host.textContent = "Loading gold markets…";
+  if (goldLoading) return;
+  const asset = (name) =>
+    new URL("./" + name + new URL(import.meta.url).search, import.meta.url)
+      .href;
+  if (!$("#gold-style")) {
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.id = "gold-style";
+    css.href = asset("gold.css");
+    document.head.append(css);
+  }
+  goldLoading = import(asset("gold.mjs"))
+    .then((m) => {
+      goldDesk = m.createGoldDesk();
+      showGold();
+    })
+    .catch(() => {
+      $("#gold-page").textContent = $("#op-gold").textContent =
+        "Gold is unavailable. Reload to try again.";
+    })
+    .finally(() => {
+      goldLoading = null;
+    });
+}
+
 let issuerSelection = page === "issuers" ? params.get("issuer") || "" : "";
 let assetCompareIds = params.has("stocks")
   ? params.get("stocks").split(",").filter(Boolean)
@@ -94,8 +142,11 @@ try {
 if (validBudget(params.get("amount")))
   $("#budget").value = params.get("amount");
 function updateUrl(mode = "replace") {
-  if (page === "opportunities") {
-    const url = "/?page=opportunities";
+  if (page === "opportunities" || page === "gold") {
+    const url =
+      "/?page=" +
+      page +
+      (page === "opportunities" && scope !== "stocks" ? "&asset=" + scope : "");
     if (location.pathname + location.search !== url)
       history[mode === "push" ? "pushState" : "replaceState"](null, "", url);
     return;
@@ -692,7 +743,8 @@ async function initialize() {
     sourceDetails();
     marketsPage.initialize();
     setPage(page, false);
-    desk.start();
+    deferredScreener = goldOnly();
+    if (!deferredScreener) desk.start();
     desk.select(selected);
     if (page === "comparison") {
       loadView();
@@ -910,7 +962,15 @@ $("#export").addEventListener("click", () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 desk = createTerminal({
-  getState: () => ({ stocks, chains, selected, saved, view, snapshot }),
+  getState: () => ({
+    stocks,
+    chains,
+    selected,
+    saved,
+    view,
+    snapshot,
+    goldOnly: goldOnly(),
+  }),
   selectStock,
   setView,
   refresh: () => {
@@ -1023,6 +1083,7 @@ function setPage(next, write = true) {
     "compare",
     "issuers",
     "opportunities",
+    "gold",
   ].includes(next)
     ? next
     : "comparison";
@@ -1034,7 +1095,11 @@ function setPage(next, write = true) {
   $("#stock-page").hidden = page !== "stock";
   $("#asset-comparison-page").hidden = page !== "compare";
   $("#opportunities-page").hidden = page !== "opportunities";
-  if (page === "opportunities") opportunitiesPage.show();
+  showGold();
+  $("#op-stock").hidden = scope === "gold";
+  for (const btn of document.querySelectorAll("[data-scope]"))
+    btn.setAttribute("aria-pressed", btn.dataset.scope === scope);
+  if (page === "opportunities" && scope !== "gold") opportunitiesPage.show();
   else opportunitiesPage.hide();
   $("#issuers-page").hidden = page !== "issuers";
   if (page !== "issuers") issuersPage?.hide();
@@ -1053,6 +1118,7 @@ function setPage(next, write = true) {
     compare: "asset-comparison-page",
     issuers: "issuers-page",
     opportunities: "opportunities-page",
+    gold: "gold-page",
   }[page];
   $(".skip-link").href = "#" + target;
   $(".skip-link").textContent = {
@@ -1063,14 +1129,15 @@ function setPage(next, write = true) {
     compare: "Skip to stock comparison",
     issuers: "Skip to issuers",
     opportunities: "Skip to opportunities",
+    gold: "Skip to gold",
   }[page];
   $("#share").textContent =
     page === "issuers" ? "Copy issuer link ↗" : "Copy comparison link ↗";
   document.querySelectorAll("[data-page]").forEach((link) => {
     if (
       link.dataset.page ===
-      (page === "opportunities"
-        ? "opportunities"
+      (page === "opportunities" || page === "gold"
+        ? page
         : page === "discover"
           ? "discover"
           : page === "comparison"
@@ -1083,21 +1150,23 @@ function setPage(next, write = true) {
     else link.removeAttribute("aria-current");
   });
   document.title =
-    page === "opportunities"
-      ? "Opportunities — Stocklens"
-      : page === "stock"
-        ? `${selected?.ticker || "Stock"} overview — Stocklens`
-        : page === "compare"
-          ? "Compare stocks — Stocklens"
-          : page === "issuers"
-            ? issuerSelection
-              ? `${provider({ issuer: issuerSelection }).name} — Stocklens`
-              : "Issuers — Stocklens"
-            : page === "markets"
-              ? "Markets — Stocklens"
-              : page === "comparison"
-                ? `${selected?.ticker ? "Compare " + selected.ticker : "Compare stocks"} — Stocklens`
-                : "Stocklens — Compare tokenized stocks";
+    page === "gold"
+      ? "Tokenized gold — Stocklens"
+      : page === "opportunities"
+        ? "Opportunities — Stocklens"
+        : page === "stock"
+          ? `${selected?.ticker || "Stock"} overview — Stocklens`
+          : page === "compare"
+            ? "Compare stocks — Stocklens"
+            : page === "issuers"
+              ? issuerSelection
+                ? `${provider({ issuer: issuerSelection }).name} — Stocklens`
+                : "Issuers — Stocklens"
+              : page === "markets"
+                ? "Markets — Stocklens"
+                : page === "comparison"
+                  ? `${selected?.ticker ? "Compare " + selected.ticker : "Compare stocks"} — Stocklens`
+                  : "Stocklens — Compare tokenized stocks";
   if (page === "markets") {
     marketsPage?.show();
     if (desk?.marketState().screenNext) desk.refreshMarkets(true);
@@ -1106,6 +1175,10 @@ function setPage(next, write = true) {
   if (selected && page === "stock") stockPages?.openStock(selected.id);
   if (stocks.length && page === "compare")
     stockPages?.openComparison(assetCompareIds);
+  if (deferredScreener && !goldOnly()) {
+    deferredScreener = false;
+    desk.start();
+  }
   if (write) updateUrl("push");
 }
 function openStockPage(id) {
@@ -1142,6 +1215,7 @@ function openHomeComparison(
 }
 window.addEventListener("popstate", () => {
   const route = pageParams(location);
+  scope = scopeOf(route);
   if (routePage(route) === "issuers")
     issuerSelection = route.get("issuer") || "";
   selected =
@@ -1236,9 +1310,9 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     if (link.dataset.page === "issuers") issuerSelection = "";
     setPage(link.dataset.page);
-    if (page === "opportunities") {
+    if (page === "opportunities" || page === "gold") {
       scrollTo(0, 0);
-      $("#opportunities-page").focus({ preventScroll: true });
+      $("#" + page + "-page").focus({ preventScroll: true });
     }
     if (page === "discover" || page === "issuers") {
       scrollTo({ top: 0, behavior: "instant" });
@@ -1274,7 +1348,14 @@ $("#include-wrappers").addEventListener("change", () => {
   updateUrl();
   if (snapshot) renderResults();
 });
-const opportunitiesPage = createOpportunities($("#opportunities-page"));
+const opportunitiesPage = createOpportunities($("#op-stock"));
+$("#op-scope").addEventListener("click", (event) => {
+  const choice = event.target.closest("[data-scope]");
+  if (choice) {
+    scope = choice.dataset.scope;
+    setPage("opportunities");
+  }
+});
 marketsPage = createMarketsPage({
   getState: () => ({ stocks, chains, saved }),
   getMarkets: () => desk.getMarkets(),

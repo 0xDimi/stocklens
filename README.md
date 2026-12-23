@@ -33,6 +33,14 @@ The server primes one batch and shares an in-memory feed across visitors. The fi
 
 Pool and live reference observations expire within five minutes and must be within two minutes of one another. Only closed-session references can use an older trade date. Gaps above 5% in either direction are counted separately and excluded. A new process starts with empty rankings, and missing providers can reduce coverage. Buy checks are limited to two concurrent routes and 30 starts per minute. Run `npm run integration:opportunities` against the local server to check coverage and all four order sizes with real providers.
 
+## Tokenized gold
+
+[Gold](https://stocklens-osft.onrender.com/?page=gold) compares PAXG, XAUT (including bridged XAUT0), DGLD and VNXAU. The reviewed contracts and issuer disclosures live in `server/gold-registry.mjs`. Each row represents one network and contract. The highest-liquidity qualifying pool supplies the displayed price and 24-hour activity. One troy ounce equals 31.1034768 grams. VNXAU uses grams. Cross-chain supply and market capitalization are omitted to avoid double counting.
+
+[Gold opportunities](https://stocklens-osft.onrender.com/?page=opportunities&asset=gold) ranks price differences against spot, across issuers or across networks. Spot premiums require an open Pyth session and a recent Gold API observation. A recent Chainlink discrepancy over 1% pauses spot comparisons. Pool observation times indicate retrieval, and trades can be older. The price gaps do not establish that a resale is possible.
+
+Gold loads on demand. A shared in-memory snapshot refreshes at most once per minute while requested. Users can request indicative USDC buys in four sizes. Orders assume USDC parity, exclude gas from the ranking and expire within 30 seconds. Gold caps quote starts at 30 per minute and two at a time across users. The feature adds no CoinGecko calls, paid feeds or persistent storage. Run `npm run integration:gold` with `STOCKLENS_URL` pointing to the server for contract and live order checks.
+
 ## Explore issuers
 
 The **[Issuers](https://stocklens-osft.onrender.com/?page=issuers)** page compares reported token market caps, market share, trading volume and asset coverage. Open an issuer for its mapped securities, networks and product terms, then continue straight into Compare.

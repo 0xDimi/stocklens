@@ -27,6 +27,7 @@ export function sitemap(stocks, origin) {
     "/?page=markets",
     "/?page=issuers",
     "/?page=opportunities",
+    "/?page=gold",
   ];
   for (const stock of stocks) {
     if (!stock.products.length || stock.category === "Pre-IPO") continue;
@@ -69,10 +70,15 @@ export function publicPage(url, stocks, origin) {
   let description =
     "Compare tokenized stocks and ETFs by issuer, network, terms and share-equivalent buy quotes.";
   let path = "/";
-  if (page === "opportunities" && !route) {
-    title = "Tokenized stock opportunities — Stocklens";
+  if (page === "gold" && !route) {
+    title = "Tokenized gold — Stocklens";
     description =
-      "Compare observed share-equivalent prices across pools, issuers and networks. Check indicative buy quotes for your order size.";
+      "Compare gold per gram and troy ounce, indicative USDC buy quotes, issuer backing and physical redemption terms.";
+    path = "/?page=gold";
+  } else if (page === "opportunities" && !route) {
+    title = "Stock and gold opportunities — Stocklens";
+    description =
+      "Compare stock and gold prices across pools, issuers and networks. Check indicative buy quotes for your order size.";
     path = "/?page=opportunities";
   } else if (issuer && issuerIds(stocks).has(issuer)) {
     const name = Object.hasOwn(issuers, issuer) ? issuers[issuer].name : issuer;
